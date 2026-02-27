@@ -1,143 +1,135 @@
-# DispatchAI
+# DispatchAI 🚨
+### Zero Latency Emergency Response System for India
 
-**Zero Latency Emergency Response System for India — Emergency Number: 112**
+> **"When seconds matter, zero latency saves lives."**
 
-## What is DispatchAI?
-
-DispatchAI is a real-time emergency response platform that cuts the gap between crash detection and help arriving from 4 minutes to under 2 seconds. When a vehicle collision is detected — via embedded sensors (accelerometer, OBD-II, thermal camera) or a mobile phone — the system instantly transmits telemetry to a cloud server, runs AI-powered triage using Anthropic's Claude, and broadcasts assignments to dispatch operators and hospitals simultaneously over WebSockets.
-
-The platform is built for India's road infrastructure and emergency system (112). It includes bilingual Hindi + English interfaces, vehicle numbers in MH12-AB-1234 format, GPS defaults in Maharashtra, and a hospital dashboard tuned for trauma centers in Indian cities. Every screen works together as a unified incident graph — citizen app, 112 control room, ambulance dispatch, and hospital ER all connected in a single low-latency mesh.
+[![Live Demo](https://img.shields.io/badge/🚨%20Live%20Demo-dispatchai--kappa.vercel.app-red?style=for-the-badge)](https://dispatchai-kappa.vercel.app)
+[![Backend](https://img.shields.io/badge/⚙️%20Backend-Railway-purple?style=for-the-badge)](https://dispatchai-production.up.railway.app/api/incidents/active)
 
 ---
 
-## Tech Stack
+## 🔴 The Problem
+
+Every year in India, thousands die in road accidents not because help wasn't available — but because **help was never called.**
+
+- Victims are unconscious. Nobody dials 112.
+- Average 112 hold time in India: **4 minutes 20 seconds**
+- That 4 minutes is the difference between life and death — **that's the Golden Hour**
+
+---
+
+## ✅ Our Solution
+
+DispatchAI detects crashes **automatically**, triages severity using AI, and dispatches help — all without a single human call.
+
+```
+① SENSE              ② DECIDE             ③ DEPLOY
+Vehicle sensors  →   AI analyzes      →   Units dispatched
+detect crash         in 1.8 seconds        Hospital alerted
+automatically        Zero human calls      Family notified
+```
+
+| | Traditional 112 | DispatchAI |
+|--|--|--|
+| Response Time | ~4 min 20s hold | **1.8 seconds** |
+| Works unconscious | ❌ | ✅ |
+| Hospital pre-alerted | ❌ | ✅ |
+| Family notified | Manual | **Automatic** |
+| Location accuracy | What you describe | **GPS exact** |
+
+---
+
+## 🖥️ Live Demo
+
+| Screen | Link |
+|--------|------|
+| 🏠 Landing Page | [dispatchai-kappa.vercel.app](https://dispatchai-kappa.vercel.app) |
+| 🚨 112 Dispatch Dashboard | [/dispatch/dashboard](https://dispatchai-kappa.vercel.app/dispatch/dashboard) |
+| 🏥 Hospital Dashboard | [/hospital/dashboard](https://dispatchai-kappa.vercel.app/hospital/dashboard) |
+| 📱 User SOS App | [/user/sos](https://dispatchai-kappa.vercel.app/user/sos) |
+| 📳 Phone Sensor | [/phone-sensor](https://dispatchai-kappa.vercel.app/phone-sensor) |
+| 🔧 Hardware Simulator | [/simulator](https://dispatchai-kappa.vercel.app/simulator) |
+
+---
+
+## 🛠️ Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js 14 (App Router), Tailwind CSS, shadcn/ui |
-| Real-time | Socket.IO (WebSocket + polling fallback) |
-| Backend | Node.js, Express |
-| Database | MongoDB + In-Memory Fallback |
-| AI Triage | Anthropic Claude (claude-sonnet-4-5) |
-| Maps | Leaflet / react-leaflet |
-| Sensors | Raspberry Pi 4B, MPU-6050, OBD-II ELM327, GPS u-blox, MQ-2 |
+| Frontend | Next.js 14 + Tailwind CSS + shadcn/ui |
+| Real-time | Socket.io |
+| Backend | Node.js + Express |
+| Database | MongoDB Atlas |
+| AI Triage | Anthropic Claude API |
+| Maps | Leaflet.js + CartoDB Dark Tiles |
+| Deployment | Vercel + Railway |
 
 ---
 
-## Setup Instructions
+## 🔧 Hardware Sensor Unit (₹1,900/vehicle)
 
-### 1. Install Dependencies
+| Sensor | Chip | Cost | Purpose |
+|--------|------|------|---------|
+| Thermal Camera | MLX90640 | ₹800 | Passenger detection + fire |
+| Accelerometer | ADXL345 | ₹200 | Impact force (G-force) |
+| GPS Module | NEO-6M | ₹350 | Precise location |
+| Smoke Sensor | MQ-2 | ₹150 | Fire/smoke detection |
+| Microcontroller | ESP32 | ₹400 | Processing + transmission |
 
-```bash
-npm install
-```
-
-### 2. Environment Setup
-
-Copy the example file and fill in your credentials:
-
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-
-```env
-ANTHROPIC_API_KEY=sk-ant-...          # Required: Get from console.anthropic.com
-MONGODB_URI=mongodb://127.0.0.1:27017/dispatchai  # Optional: falls back to in-memory
-NEXT_PUBLIC_SOCKET_URL=http://localhost:4000       # Backend server URL
-NEXT_PUBLIC_MAPBOX_TOKEN=                          # Optional: Leaflet works without it
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-CORS_ORIGIN=*
-```
-
-> **Note:** If accessing the user app on a mobile phone over LAN, set `NEXT_PUBLIC_SOCKET_URL` to your local IP (e.g., `http://192.168.1.X:4000`) and `CORS_ORIGIN=*`.
-
-### 3. Start the Backend Server (Port 4000)
-
-```bash
-node server/index.js
-```
-
-You should see:
-```
-[server] DispatchAI server listening on :4000
-[server] MongoDB connected.   ← or fallback warning if no Mongo
-```
-
-### 4. Start the Next.js Frontend (Port 3000)
-
-```bash
-npm run dev
-```
+> For the hackathon demo — the phone's built-in accelerometer and GPS
+> replace the hardware unit. Same sensors, same data, same result.
 
 ---
 
-## Demo Guide (Step-by-Step)
+## 🎬 Demo Flow
 
-Open **four browser windows/tabs** for the best experience:
-
-| # | URL | Who it's for |
-|---|-----|-------------|
-| 1 | `http://localhost:3000/` | Landing page |
-| 2 | `http://localhost:3000/dispatch/dashboard` | 112 Operator |
-| 3 | `http://localhost:3000/hospital/dashboard` | Hospital ER Staff |
-| 4 | `http://localhost:3000/simulator` | Hardware Simulator |
-
-### Triggering the Demo
-
-**Option A — Demo Pill (Automated):**
-1. On any page, click the **▶ DEMO MODE** pill button at bottom-right
-2. Watch the step tooltip appear and advance automatically over 22 seconds
-3. A crash event POSTs to the server at step 3 (~7s)
-4. Dispatch dashboard flashes red and shows AI triage
-5. Hospital dashboard receives alert and activates prep checklist
-
-**Option B — Manual Simulator:**
-1. Go to `/simulator`
-2. Watch live sensor data stream (thermal, accelerometer, OBD-II, GPS, MQ-2)
-3. Click **SEVERE CRASH** in the control panel
-4. Watch sensors spike and transmission log light up
-
-**Option C — Mobile SOS:**
-1. Open `http://<your-local-IP>:3000/sos` on a phone
-2. Press the large red **SOS** button
-3. Watch dispatch dashboard receive the alert in real-time
+1. **Show phone** — "This is our vehicle sensor unit"
+2. **Show live g-force** — judges see real sensor data updating in real-time
+3. **Shake phone hard** — crash detected, 10-second countdown starts
+4. **Let countdown complete** — nobody called 112, nobody pressed anything
+5. **Point to dispatch dashboard** — incident appears in **1.8 seconds**
+6. **AI triage completes** — severity CRITICAL, injuries predicted, units recommended
+7. **Click DISPATCH** — all units dispatched simultaneously, map animates
+8. **Click SEND ALERT** — hospital dashboard lights up instantly
+9. **Point to hospital screen** — trauma bay reserved, checklist auto-populated
+10. **Close with:** *"4 minutes 20 seconds vs 1.8 seconds. That's the Golden Hour. That's DispatchAI."*
 
 ---
 
-## Hardware Diagram
+## 🎤 Pitch Script
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    DISPATCHAI HARDWARE STACK                    │
-├──────────────┬──────────────┬───────────────┬──────────────────┤
-│  RASPBERRY   │   SENSORS    │   COMM LAYER  │   CLOUD LAYER    │
-│   PI 4B      │              │               │                  │
-│  ┌────────┐  │  ● Thermal   │  WiFi/4G LTE  │  ┌────────────┐  │
-│  │  CPU   │  │    Camera    │  ─────────►   │  │   Node.js  │  │
-│  │ 1.8GHz │  │  ● MPU-6050  │  POST /api/   │  │  + Skt.IO  │  │
-│  └────────┘  │    Accel.    │  crash-event  │  └─────┬──────┘  │
-│  ┌────────┐  │  ● OBD-II    │               │        │ Claude  │
-│  │  4GB   │  │    ELM327    │               │        ▼         │
-│  │  RAM   │  │  ● GPS u-blox│               │  Broadcast to:   │
-│  └────────┘  │  ● MQ-2 Gas  │               │  ● 112 Dispatch  │
-│  Touch HMI   │    Sensor    │               │  ● Hospital      │
-│              │              │               │  ● User App      │
-└──────────────┴──────────────┴───────────────┴──────────────────┘
-```
+> *"Every year in India, thousands die in road accidents not because
+> help wasn't available — but because help was never called.
+> The victim was unconscious. Nobody dialed 112.
+> We built DispatchAI to fix that."*
+
+> *[Shake phone — crash detected]*
+
+> *"Nobody called 112. Nobody pressed SOS. The system detected the
+> crash automatically. In 1.8 seconds — the 112 operator has exact GPS,
+> predicted injuries, and an AI triage report. The hospital is already
+> preparing the trauma bay. The family already got a notification."*
+
+> *"Traditional 112: 4 minutes 20 seconds average hold time.
+> DispatchAI: 1.8 seconds. That 4 minutes — that's the difference
+> between life and death. That's the Golden Hour. That's DispatchAI."*
 
 ---
 
-## Team Credits
+## 👥 Team
 
-| Role | Technology |
-|------|-----------|
-| AI Triage Engine | Claude (Anthropic) |
-| Real-time Mesh | Socket.IO |
-| Frontend Framework | Next.js 14 (App Router) |
-| Mapping | Leaflet.js |
-| Hardware Platform | Raspberry Pi 4B |
-| Database | MongoDB |
+| Name | Role |
+|------|------|
+| Mohit Fegade | Full Stack + AI Integration |
+| Akshay Jadhav | Backend + Database |
+| Rounak Upadhyay | Frontend + UI/UX |
+| Bishal Saha | Hardware + Sensors |
+| Krishna Jadhav | Mobile + Testing |
+| Mihit Mane | Research + Presentation |
 
-**Hackathon 2026 — Maharashtra Grid**
+---
+
+<div align="center">
+  <h3>DispatchAI — Built for India's Golden Hour 🇮🇳</h3>
+  <em>Because every second matters when lives are at stake.</em>
+</div>
