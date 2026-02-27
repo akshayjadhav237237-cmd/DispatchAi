@@ -7,7 +7,7 @@ import SOSButton from "@/components/user/SOSButton";
 import { useSocket } from "@/hooks/useSocket";
 import { useIncident } from "@/hooks/useIncident";
 
-const API = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const DEFAULT_GPS = { lat: 19.0048, lng: 73.7793 };
 const RETRY_INTERVAL_MS = 5000;
 

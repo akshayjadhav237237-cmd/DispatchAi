@@ -56,7 +56,8 @@ interface Incident {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const API = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
 
 const DEMO_LOCATIONS = [
   { name: "Pune Highway", lat: 18.5204, lng: 73.8567 },
@@ -184,7 +185,7 @@ export default function DispatchDashboard() {
 
   // Initialise socket once
   useEffect(() => {
-    const s = io(API, { transports: ["websocket", "polling"] });
+    const s = io(SOCKET_URL, { transports: ["websocket", "polling"] });
     socketRef.current = s;
 
     const onConnect = () => setIsConnected(true);
@@ -232,7 +233,7 @@ export default function DispatchDashboard() {
 
     // Load existing incidents
     setLoading(true);
-    fetch(`${API}/api/incidents/active`)
+    fetch(`${API_URL}/api/incidents/active`)
       .then(r => r.json())
       .then(d => {
         if (d.ok && Array.isArray(d.incidents) && d.incidents.length) {
@@ -284,7 +285,7 @@ export default function DispatchDashboard() {
     if (!selected || selected.status === "RESOLVED") return;
     socketRef.current?.emit("resolve_incident", selected);
     try {
-      await fetch(`${API}/api/incident/${selected.incidentId}/resolve`, {
+      await fetch(`${API_URL}/api/incidents/${selected.incidentId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ details: "Resolved by Dispatch" }),

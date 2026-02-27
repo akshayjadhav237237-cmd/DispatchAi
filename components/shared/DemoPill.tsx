@@ -29,7 +29,7 @@ export default function DemoPill() {
         if (loading || running) return;
         setLoading(true);
 
-        const apiUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
         try {
             // Step 1 immediately — show first tooltip

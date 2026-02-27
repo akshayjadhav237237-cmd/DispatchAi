@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const DEFAULT_GPS = { lat: 19.0048, lng: 73.7793 };
 const DEFAULT_THRESHOLD = 6;
 const ROLLING_WINDOW = 5;
