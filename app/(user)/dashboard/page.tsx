@@ -113,7 +113,7 @@ export default function UserDashboardPage() {
           Quick Actions
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-          <Link href="/sos" style={{ textDecoration: "none" }}>
+          <Link href="/user/sos" style={{ textDecoration: "none" }}>
             <div
               style={{
                 backgroundColor: "#CC0000",
@@ -135,7 +135,7 @@ export default function UserDashboardPage() {
             </div>
           </Link>
 
-          <Link href="/status" style={{ textDecoration: "none" }}>
+          <Link href="/user/status" style={{ textDecoration: "none" }}>
             <div
               style={{
                 backgroundColor: "#fff",
@@ -158,7 +158,7 @@ export default function UserDashboardPage() {
             </div>
           </Link>
 
-          <Link href="/profile" style={{ textDecoration: "none" }}>
+          <Link href="/user/profile" style={{ textDecoration: "none" }}>
             <div
               style={{
                 backgroundColor: "#fff",
