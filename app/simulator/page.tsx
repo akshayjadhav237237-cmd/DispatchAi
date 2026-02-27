@@ -103,7 +103,7 @@ export default function SimulatorPage() {
         throw new Error(data.message || "Failed to trigger crash event");
       }
 
-      const id = data.incidentId || data.incident?._id || "INC-UNKNOWN";
+      const id = data.incident?.incidentId || data.incident?._id || "INC-UNKNOWN";
       setSuccessEvent(id);
       addLog(id);
 

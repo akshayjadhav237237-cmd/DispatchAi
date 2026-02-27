@@ -159,7 +159,7 @@ export default function SosPage() {
           try { sessionStorage.setItem("dispatchai_active_incident", JSON.stringify(data.incident)); } catch { /* ignore */ }
           setDispatched(true);
           toast.success("Emergency services notified. Help is coming.", { duration: 6000 });
-          setTimeout(() => router.push("/status"), 2000);
+          setTimeout(() => router.push(`/status?id=${data.incident?.incidentId || data.incident?._id}`), 2000);
         }
       } catch { /* still offline, continue retrying */ }
     }, RETRY_INTERVAL_MS);
@@ -196,7 +196,7 @@ export default function SosPage() {
         try { sessionStorage.setItem("dispatchai_active_incident", JSON.stringify(data.incident)); } catch { /* ignore */ }
         setDispatched(true);
         toast.success("Emergency services notified. Help is coming.", { duration: 6000 });
-        setTimeout(() => router.push("/status"), 2000);
+        setTimeout(() => router.push(`/status?id=${data.incident?.incidentId || data.incident?._id}`), 2000);
       } else throw new Error("Bad response");
     } catch {
       // Server unreachable — queue locally and retry every 5s

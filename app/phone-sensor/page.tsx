@@ -296,7 +296,7 @@ export default function PhoneSensorPage() {
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
-            const id = data.incidentId || data.incident?._id || "INC-" + Date.now();
+            const id = data.incident?.incidentId || data.incident?._id || "INC-" + Date.now();
             setIncidentId(id);
             setDispatchTime(Date.now() - t0);
             // Save for status page recovery across navigation
@@ -335,9 +335,9 @@ export default function PhoneSensorPage() {
     // Navigate AFTER render — never call router.push inside a state updater
     useEffect(() => {
         if (!shouldRedirect) return;
-        const t = setTimeout(() => router.push("/user/status"), 0);
+        const t = setTimeout(() => router.push(`/status?id=${incidentId}`), 0);
         return () => clearTimeout(t);
-    }, [shouldRedirect, router]);
+    }, [shouldRedirect, router, incidentId]);
 
     const M = "Share Tech Mono, monospace";
     const effectiveThreshold = demoMode ? 2.5 : threshold;
