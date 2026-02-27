@@ -100,22 +100,19 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
 
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-        <span style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--cyan, #00e5ff)", textTransform: "uppercase" }}>
+        <span style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--color-cyan)", textTransform: "uppercase" }}>
           ⚡ AI TRIAGE ENGINE
         </span>
         {!thinking && assessment && (
-          <span style={{ fontSize: "9px", color: "#00ff88", fontFamily: "var(--font-mono, monospace)" }}>
+          <span style={{ fontSize: "9px", color: "var(--color-green)", fontFamily: "var(--font-mono)" }}>
             {confidencePct}% confidence
           </span >
-        )
-        }
-        {
-          thinking && (
-            <span style={{ fontSize: "9px", color: "#ffaa00", fontFamily: "var(--font-mono, monospace)" }}>
-              AI ANALYZING...
-            </span>
-          )
-        }
+        )}
+        {thinking && (
+          <span style={{ fontSize: "9px", color: "var(--color-amber)", fontFamily: "var(--font-mono)", animation: "cursorBlink 1s infinite" }}>
+            AI ANALYZING...
+          </span>
+        )}
       </div >
 
       {/* Scanning line (thinking only) */}
@@ -132,21 +129,19 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
       }
 
       {/* Thinking dots */}
-      {
-        thinking && (
-          <div style={{ padding: "10px 0", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ fontSize: "9px", color: "var(--text-dim)", letterSpacing: "1px" }}>AI ANALYZING...</div>
-            <div style={{ display: "flex", gap: "5px" }}>
-              {[0, 150, 300].map(d => (
-                <div key={d} style={{
-                  width: "7px", height: "7px", borderRadius: "50%", backgroundColor: "#00e5ff",
-                  animation: `dotPulse 1.2s ${d}ms ease-in-out infinite`,
-                }} />
-              ))}
-            </div>
+      {thinking && (
+        <div style={{ padding: "10px 0", display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ fontSize: "9px", color: "var(--text-dim)", letterSpacing: "1px" }}>AI ANALYZING...</div>
+          <div style={{ display: "flex", gap: "5px" }}>
+            {[0, 150, 300].map(d => (
+              <div key={d} style={{
+                width: "7px", height: "7px", borderRadius: "50%", backgroundColor: "var(--color-cyan)",
+                animation: `dotPulse 1.2s ${d}ms ease-in-out infinite`,
+              }} />
+            ))}
           </div>
-        )
-      }
+        </div>
+      )}
 
       {/* Assessment text (typewriter) */}
       {
@@ -158,33 +153,31 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
       }
 
       {/* Severity gauge — 10 blocks */}
-      {
-        !thinking && (
-          <div style={{ marginBottom: "12px" }}>
-            <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", marginBottom: "6px" }}>
-              SEVERITY INDEX
-            </div>
-            <div style={{ display: "flex", gap: "3px" }}>
-              {Array.from({ length: 10 }, (_, i) => (
-                <div
-                  key={i}
-                  style={{
-                    flex: 1,
-                    height: "8px",
-                    backgroundColor: i < visibleBlocks ? BLOCK_COLORS[i] : "var(--border, #111827)",
-                    transition: "background-color 0.1s",
-                  }}
-                />
-              ))}
-            </div>
-            {assessment && (
-              <div style={{ fontSize: "8px", color: "var(--text-dim)", marginTop: "4px", textAlign: "right" }}>
-                {confidencePct}% confidence
-              </div>
-            )}
+      {!thinking && (
+        <div style={{ marginBottom: "12px" }}>
+          <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", marginBottom: "6px" }}>
+            SEVERITY INDEX
           </div>
-        )
-      }
+          <div style={{ display: "flex", gap: "3px" }}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <div
+                key={i}
+                style={{
+                  flex: 1,
+                  height: "8px",
+                  backgroundColor: i < visibleBlocks ? BLOCK_COLORS[i] : "var(--border-subtle)",
+                  transition: "background-color 0.1s",
+                }}
+              />
+            ))}
+          </div>
+          {assessment && (
+            <div style={{ fontSize: "8px", color: "var(--text-dim)", marginTop: "4px", textAlign: "right" }}>
+              {confidencePct}% confidence
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Hindi summary collapsible */}
       {
@@ -222,48 +215,46 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
       }
 
       {/* Warning chips */}
-      {
-        !thinking && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-            {triageJson?.fireRisk && (
-              <span style={{
-                backgroundColor: "rgba(255,45,45,0.15)",
-                color: "var(--red, #ff2d2d)",
-                border: "1px solid var(--red, #ff2d2d)",
-                padding: "3px 10px",
-                fontSize: "9px",
-                letterSpacing: "1px",
-                fontWeight: 700,
-                animation: "chipFadeUp 0.3s ease-out",
-              }}>🔥 FIRE RISK</span>
-            )}
-            {triageJson?.extractionNeeded && (
-              <span style={{
-                backgroundColor: "rgba(255,170,0,0.15)",
-                color: "var(--amber, #ffaa00)",
-                border: "1px solid var(--amber, #ffaa00)",
-                padding: "3px 10px",
-                fontSize: "9px",
-                letterSpacing: "1px",
-                fontWeight: 700,
-                animation: "chipFadeUp 0.3s 0.1s ease-out both",
-              }}>⚙️ EXTRACTION NEEDED</span>
-            )}
-            {triageJson?.airAmbulanceNeeded && (
-              <span style={{
-                backgroundColor: "rgba(0,229,255,0.1)",
-                color: "var(--cyan, #00e5ff)",
-                border: "1px solid var(--cyan, #00e5ff)",
-                padding: "3px 10px",
-                fontSize: "9px",
-                letterSpacing: "1px",
-                fontWeight: 700,
-                animation: "chipFadeUp 0.3s 0.2s ease-out both",
-              }}>✈️ AIR AMBULANCE REC.</span>
-            )}
-          </div>
-        )
-      }
+      {!thinking && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+          {triageJson?.fireRisk && (
+            <span style={{
+              backgroundColor: "rgba(255,45,45,0.15)",
+              color: "var(--color-red)",
+              border: "1px solid var(--color-red)",
+              padding: "3px 10px",
+              fontSize: "9px",
+              letterSpacing: "1px",
+              fontWeight: 700,
+              animation: "chipFadeUp 0.3s ease-out",
+            }}>🔥 FIRE RISK</span>
+          )}
+          {triageJson?.extractionNeeded && (
+            <span style={{
+              backgroundColor: "rgba(255,170,0,0.15)",
+              color: "var(--color-amber)",
+              border: "1px solid var(--color-amber)",
+              padding: "3px 10px",
+              fontSize: "9px",
+              letterSpacing: "1px",
+              fontWeight: 700,
+              animation: "chipFadeUp 0.3s 0.1s ease-out both",
+            }}>⚙️ EXTRACTION NEEDED</span>
+          )}
+          {triageJson?.airAmbulanceNeeded && (
+            <span style={{
+              backgroundColor: "rgba(0,229,255,0.1)",
+              color: "var(--color-cyan)",
+              border: "1px solid var(--color-cyan)",
+              padding: "3px 10px",
+              fontSize: "9px",
+              letterSpacing: "1px",
+              fontWeight: 700,
+              animation: "chipFadeUp 0.3s 0.2s ease-out both",
+            }}>✈️ AIR AMBULANCE REC.</span>
+          )}
+        </div>
+      )}
     </div >
   );
 }

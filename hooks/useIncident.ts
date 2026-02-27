@@ -77,7 +77,7 @@ export function useIncident(vehicleNumber?: string): UseIncidentReturn {
     // Initialise countdown seconds from dispatchedAt + eta
     const now = Date.now();
     const next: Record<string, number> = {};
-    i.dispatchedUnits.forEach((u) => {
+    (i.dispatchedUnits || []).forEach((u) => {
       const dispMs = u.dispatchedAt ? new Date(u.dispatchedAt).getTime() : now;
       const total = etaToSeconds(u.eta);
       const elapsed = Math.floor((now - dispMs) / 1000);

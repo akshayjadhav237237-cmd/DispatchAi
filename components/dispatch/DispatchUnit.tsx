@@ -148,45 +148,33 @@ export default function DispatchUnit({
 
   return (
     <div style={{
-      border: `1px solid ${isResolved ? "#37415133" : color + "33"}`,
+      border: `1px solid ${isResolved ? "var(--border-subtle)" : color + "33"}`,
+      borderLeft: `3px solid ${isResolved ? "var(--border-subtle)" : color}`,
       backgroundColor: isResolved ? "rgba(55,65,81,0.05)" : `${color}08`,
       marginBottom: "8px",
       padding: "10px",
       opacity: isResolved ? 0.6 : 1,
       transition: "opacity 0.3s",
+      fontFamily: "var(--font-mono)",
     }}>
       <style>{`
         @keyframes blinkBadge   { 0%,100%{opacity:1}55%{opacity:0.4} }
         @keyframes arrivePulse  { 0%,100%{box-shadow:0 0 4px #00ff88}50%{box-shadow:0 0 14px #00ff88,0 0 4px #00ff88} }
+        @keyframes progressSlow { 0% {width: 0%} 100% {width: 100%} }
       `}</style>
 
       {/* Header row */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "22px" }}>{icon}</span>
+          <span style={{ fontSize: "16px" }}>{icon}</span>
           <div>
-            <div style={{ fontSize: "10px", fontWeight: 700, color, letterSpacing: "1.5px", fontFamily: "var(--font-mono, monospace)" }}>{name}</div>
+            <div style={{ fontSize: "10px", fontWeight: 700, color, letterSpacing: "1.5px" }}>{name}</div>
             <div style={{
-              fontSize: isOnScene || isResolved ? "14px" : "18px",
+              fontSize: isOnScene || isResolved ? "12px" : "16px",
               fontWeight: 800,
-              fontFamily: "var(--font-mono, monospace)",
-              color: isOnScene ? "#00ff88" : isResolved ? "#6b7280" : isArriving ? "#00ff88" : etaRed ? "#ff2d2d" : color,
+              color: isOnScene ? "#00ff88" : isResolved ? "#6b7280" : isArriving ? "#00ff88" : etaRed ? "var(--color-red)" : color,
               lineHeight: 1.1,
               animation: isArriving ? "arrivePulse 1.2s ease-in-out infinite" : "none",
-            }}>
-              {etaDisplay}
-            </div>
-          </div>
-          {/* Eta + pulsing arriving state */}
-          <div>
-            <div style={{ fontSize: "10px", fontWeight: 700, color, letterSpacing: "1.5px", fontFamily: "var(--font-mono, monospace)" }}>{name}</div>
-            <div style={{
-              fontSize: "18px",
-              fontWeight: 800,
-              fontFamily: "var(--font-mono, monospace)",
-              color: secs === 0 ? "#00ff88" : etaRed ? "#ff2d2d" : color,
-              lineHeight: 1.1,
-              animation: secs === 0 ? "arrivePulse 1s ease-in-out infinite" : "none",
             }}>
               {etaDisplay}
             </div>
@@ -201,10 +189,16 @@ export default function DispatchUnit({
           backgroundColor: stCfg.bg,
           color: stCfg.color,
           border: `1px solid ${stCfg.color}55`,
-          fontFamily: "var(--font-mono, monospace)",
+          borderRadius: "2px",
           animation: stCfg.blink ? "blinkBadge 1.2s ease-in-out infinite" : "none",
         }}>{status.replace("_", " ")}</span>
       </div>
+
+      {status === "EN_ROUTE" && (
+        <div style={{ height: "2px", backgroundColor: "rgba(255,255,255,0.1)", marginBottom: "8px", overflow: "hidden" }}>
+          <div style={{ height: "100%", backgroundColor: color, animation: "progressSlow 10s linear" }} />
+        </div>
+      )}
 
       {/* Mission brief */}
       <div style={{ fontSize: "9px", color: "var(--text-dim)", lineHeight: 1.5, marginBottom: "8px" }}>
@@ -217,14 +211,13 @@ export default function DispatchUnit({
           onClick={handleDispatch}
           style={{
             width: "100%",
-            padding: "7px",
+            padding: "6px",
             backgroundColor: color,
             color: "#000",
             border: "none",
             fontSize: "9px",
             letterSpacing: "2px",
             cursor: "pointer",
-            fontFamily: "var(--font-mono, monospace)",
             fontWeight: 700,
           }}
         >
@@ -233,12 +226,11 @@ export default function DispatchUnit({
       ) : (
         <div style={{
           textAlign: "center",
-          padding: "6px",
+          padding: "4px",
           fontSize: "9px",
           letterSpacing: "1.5px",
-          color: "#00ff88",
-          border: "1px solid #00ff8833",
-          fontFamily: "var(--font-mono, monospace)",
+          color: "var(--color-green)",
+          border: "1px solid rgba(0,255,136,0.2)",
         }}>
           ✓ {status.replace("_", " ")}
         </div>

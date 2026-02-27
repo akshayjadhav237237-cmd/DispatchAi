@@ -3,18 +3,6 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const PHASES = [
-  { id: "user", label: "User Grid", match: "/user" },
-  { id: "dispatch", label: "Dispatch Control", match: "/dispatch" },
-  { id: "hospital", label: "Hospital Intake", match: "/hospital" },
-];
-
-function getActivePhase(pathname: string): string | null {
-  if (pathname === "/" || pathname === "/dashboard") return "user";
-  const phase = PHASES.find((p) => pathname.startsWith(p.match));
-  return phase?.id ?? null;
-}
-
 // Routes that belong to the user mobile app — hide the dispatch navbar on these
 const USER_ROUTES = ["/sos", "/profile", "/status", "/dashboard"];
 
@@ -37,6 +25,7 @@ export default function Navbar() {
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
+          hour12: false,
         }),
       );
     };
@@ -48,55 +37,60 @@ export default function Navbar() {
   // Don't show the dark dispatch navbar on user mobile pages
   if (isUserRoute(pathname)) return null;
 
-  const activePhase = getActivePhase(pathname);
-
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-[color:var(--border)] bg-[color:var(--panel2)]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-10">
-        {/* Left: Logo */}
+    <header className="fixed inset-x-0 top-0 z-40 bg-[color:var(--bg-panel)] h-[48px] overflow-hidden">
+      {/* Subtle bottom border line */}
+      <div className="absolute inset-x-0 bottom-0 h-[1px] bg-cyan-400/15" />
+
+      {/* Very subtle sweeping scan line, animated */}
+      <div
+        className="absolute inset-x-0 h-4 bg-gradient-to-b from-transparent via-cyan-400/5 to-transparent blur-sm pointer-events-none"
+        style={{ animation: 'scan-line 4s linear infinite' }}
+      />
+
+      <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-4 sm:px-6">
+
+        {/* Left: Tactical Logo with Pulsing Dot */}
         <div className="flex items-center gap-3">
           <div className="relative flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[color:var(--red)] shadow-[0_0_18px_rgba(255,45,45,0.9)]" />
-            <span className="font-header text-xs uppercase tracking-[0.4em] text-[color:var(--text)]">
-              DISPATCH
-              <span className="text-[color:var(--red)]">•</span>
-              AI
+            <svg width="12" height="12" viewBox="0 0 12 12" className="mr-1">
+              <circle cx="6" cy="6" r="4" fill="var(--color-red)" style={{ animation: 'pulse-red 2s infinite' }} />
+            </svg>
+            <span className="font-header text-[16px] tracking-[0.2em] text-[#e5e7eb]">
+              DISPATCH<span className="text-[color:var(--color-red)]">•</span>AI
             </span>
           </div>
         </div>
 
-        {/* Center: Phases */}
-        <nav className="hidden items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400 sm:flex">
-          {PHASES.map((phase) => {
-            const isActive = activePhase === phase.id;
-            return (
-              <div
-                key={phase.id}
-                className={`flex items-center gap-2 border px-3 py-1 transition ${isActive
-                  ? "border-cyan-400/80 bg-cyan-400/10 text-cyan-200"
-                  : "border-slate-800 bg-slate-950/60 hover:border-slate-600"
-                  }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-cyan-400" : "bg-slate-600"
-                    }`}
-                />
-                <span>{phase.label}</span>
-              </div>
-            );
-          })}
-        </nav>
+        {/* Center: Live Incident Counter */}
+        {mounted && (
+          <div className="hidden lg:flex items-center gap-3 font-mono text-sm">
+            <span className="text-[color:var(--text-dim)] uppercase tracking-wider text-[11px]">Active Incidents:</span>
+            <span className="text-[color:var(--color-amber)] font-bold">14</span>
+          </div>
+        )}
 
         {/* Right: Clock + Status */}
-        <div className="flex items-center gap-3 font-mono text-[11px] text-slate-300">
-          <div className="hidden text-xs text-slate-400 sm:block">
-            IST • {mounted ? time : ""}
+        <div className="flex items-center gap-6 font-mono text-[12px] text-slate-300">
+          <div className="hidden text-slate-300 sm:block tracking-widest tabular-nums">
+            {mounted ? time : "00:00:00"}
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="status-dot" />
-            <span className="text-[10px] uppercase tracking-[0.25em] text-slate-400">
-              Grid Stable
+
+          <div className="flex items-center gap-2">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: 'var(--color-green)',
+                boxShadow: 'var(--color-green-glow)',
+              }}
+            />
+            <span className="text-[10px] uppercase tracking-[0.2em]" style={{ color: 'var(--color-green)' }}>
+              CONNECTED
             </span>
+          </div>
+
+          <div className="text-[9px] text-[color:var(--text-dim)] tracking-widest px-2 border-l border-[color:var(--border-subtle)]">
+            v2.0
           </div>
         </div>
       </div>

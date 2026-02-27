@@ -58,7 +58,7 @@ export const DEMO_LOCATIONS = [
 /**
  * Triggers a standard demo POST to the server to simulate a zero-latency crash
  */
-export async function triggerGlobalDemo(apiUrl: string = "http://localhost:4000") {
+export async function triggerGlobalDemo(apiUrl: string = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000") {
     const loc = DEMO_LOCATIONS[Math.floor(Math.random() * DEMO_LOCATIONS.length)];
     const vn = DEMO_VEHICLES[Math.floor(Math.random() * DEMO_VEHICLES.length)];
 

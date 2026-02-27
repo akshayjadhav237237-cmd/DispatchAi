@@ -10,7 +10,7 @@ import statusRoutes from "./routes/status.js";
 const app = express();
 const server = http.createServer(app);
 
-const corsOrigin = process.env.CORS_ORIGIN || "http://localhost:3000";
+const corsOrigin = process.env.CORS_ORIGIN || "*";
 
 const io = new SocketServer(server, {
   cors: {
@@ -23,12 +23,17 @@ app.set("io", io);
 
 app.use(
   cors({
-    origin: "*",
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    origin: corsOrigin,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     credentials: true
   }),
 );
 app.use(express.json());
+
+// Health endpoint
+app.get("/health", (req, res) => {
+  res.json({ db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
+});
 
 // MongoDB
 const mongoUri = process.env.MONGODB_URI;
@@ -75,6 +80,7 @@ io.on("connection", (socket) => {
       io.to(`vehicle_${data.vehicleNumber || data.incidentId}`).emit("unit_dispatched", data);
       io.to("dispatch_operators").emit("unit_dispatched", data);
       io.to("hospital_staff").emit("unit_dispatched", data);
+      io.to("dispatch_operators").emit("unit_status_update", { unitId: data.unitId || "AMB-014", status: "EN_ROUTE", incidentId: data.incidentId });
     }
   });
 

@@ -47,47 +47,43 @@ interface Patient {
 const API = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
 
 const SEV_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  CRITICAL: { bg: "#fff0f0", text: "#cc0000", border: "#ff2d2d" },
-  HIGH: { bg: "#fff8f0", text: "#c45300", border: "#ff7a1a" },
-  MODERATE: { bg: "#fffbf0", text: "#7a6000", border: "#f0b800" },
-  LOW: { bg: "#f0fff8", text: "#006b3c", border: "#00a86b" },
+  CRITICAL: { bg: "#fef2f2", text: "#ef4444", border: "#fecaca" },
+  HIGH: { bg: "#fff7ed", text: "#f97316", border: "#fed7aa" },
+  MODERATE: { bg: "#fefce8", text: "#ca8a04", border: "#fde68a" },
+  LOW: { bg: "#f0fdf4", text: "#16a34a", border: "#bbf7d0" },
 };
 
 const SEV_ORDER: Record<string, number> = { CRITICAL: 0, HIGH: 1, MODERATE: 2, LOW: 3 };
 
-const UNIT_ICONS: Record<string, string> = {
-  AMBULANCE: "🚑", POLICE: "🚓", FIRE: "🚒", AIR_AMBULANCE: "🚁",
-};
-
 const FIXED_CHECKLIST = [
-  "Activate Trauma Bay",
-  "Notify on-call surgeon",
-  "Prepare IV access",
-  "O- blood on standby",
+  "Trauma bay activated",
+  "Neurosurgery alerted",
+  "Orthopaedics alerted",
+  "Resuscitation bay ready",
+  "CT scanner prepped",
+  "ICU bed reserved"
 ];
+
+const FONT = "'Plus Jakarta Sans', sans-serif";
+const MONO = "'JetBrains Mono', monospace";
+const BORDER = "1.5px solid #e5e9f2";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Parses "4 min 12s" | "4m 12s" | "4:12" | "252" | "ARRIVING" → seconds */
 function parseEtaSecs(eta: string): number {
-  if (!eta) return 300; // default 5 minutes
+  if (!eta) return 300;
   const trimmed = eta.trim();
-  // Handle ARRIVING / 0 string edge cases
   if (trimmed === "ARRIVING" || trimmed === "0") return 0;
-  // "4:12" or "04:12"
   if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
     const [m, s] = trimmed.split(":").map(Number);
     return m * 60 + s;
   }
-  // pure number (seconds as string)
   if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
   const m = trimmed.match(/(\d+)\s*m(?:in)?/);
   const s = trimmed.match(/(\d+)\s*s(?:ec)?/);
   const parsed = (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
-  return parsed > 0 ? parsed : 300; // fallback 5 minutes
+  return parsed > 0 ? parsed : 300;
 }
-
-const DEFAULT_ETA_SECS = 300; // 5 min fallback when server hasn't computed ETA yet
 
 function getAmbEtaSecs(p: Patient): number {
   const dispatched = p.dispatchedUnits.filter(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE");
@@ -96,7 +92,6 @@ function getAmbEtaSecs(p: Patient): number {
   const etaSeconds = parseEtaSecs(amb.eta);
   const dispMs = amb.dispatchedAt ? new Date(amb.dispatchedAt).getTime() : new Date(p.createdAt).getTime();
   const elapsed = Math.floor((Date.now() - dispMs) / 1000);
-  // If parsed ETA is 0 but incident was just created (<30s ago), default to 5 min
   const secondsAgo = (Date.now() - new Date(p.createdAt).getTime()) / 1000;
   const initialEta = etaSeconds === 0 && secondsAgo < 30 ? 300 : etaSeconds;
   return Math.max(0, initialEta - elapsed);
@@ -110,6 +105,11 @@ function fmtEta(s: number): string {
 
 function sortPatients(list: Patient[], etaMap: Record<string, number>): Patient[] {
   return [...list].sort((a, b) => {
+    // If one is ARRIVED and other is not, Arrived goes to bottom
+    const aArr = a.status === "ARRIVED" ? 1 : 0;
+    const bArr = b.status === "ARRIVED" ? 1 : 0;
+    if (aArr !== bArr) return aArr - bArr;
+
     const sevDiff = (SEV_ORDER[a.severity] ?? 9) - (SEV_ORDER[b.severity] ?? 9);
     if (sevDiff !== 0) return sevDiff;
     return (etaMap[a.incidentId] ?? 9999) - (etaMap[b.incidentId] ?? 9999);
@@ -124,17 +124,12 @@ function parseChecklistItems(prep: string): string[] {
     .replace(/,\s+/g, "\n")
     .split("\n")
     .map(l => l.trim())
-    .filter(l => l.length > 5)
-    .slice(0, 8);
+    .filter(l => l.length > 5 && !FIXED_CHECKLIST.some(f => f.toLowerCase() === l.toLowerCase()))
+    .slice(0, 4);
 }
 
 function getInjuries(p: Patient): string[] {
-  return (
-    p.aiTriageJson?.estimatedInjuries ??
-    p.aiTriageJson?.predictedInjuries ??
-    p.aiTriageJson?.immediateRisks ??
-    []
-  );
+  return p.aiTriageJson?.predictedInjuries ?? p.aiTriageJson?.estimatedInjuries ?? p.aiTriageJson?.immediateRisks ?? [];
 }
 
 function chime() {
@@ -152,280 +147,208 @@ function chime() {
       osc.stop(ctx.currentTime + i * 0.18 + 0.45);
     });
     setTimeout(() => ctx.close(), 1500);
-  } catch { /* ignore autoplay policy */ }
+  } catch { /* ignore */ }
 }
 
 // ─── SVG Body Diagram ─────────────────────────────────────────────────────────
 
-function BodyDiagram({ injuries, pending }: { injuries: string[]; pending?: boolean }) {
+function BodyDiagram({ injuries }: { injuries: string[] }) {
   const hurt = new Set<string>();
-  if (!pending) {
-    injuries.forEach(inj => {
-      const l = inj.toLowerCase();
-      if (l.includes("head") || l.includes("skull") || l.includes("brain") || l.includes("cranial")) hurt.add("head");
-      if (l.includes("chest") || l.includes("rib") || l.includes("thorax") || l.includes("lung") || l.includes("cardiac")) hurt.add("chest");
-      if (l.includes("abdomen") || l.includes("abdom") || l.includes("internal")) hurt.add("abdomen");
-      if (l.includes("spine") || l.includes("spinal") || l.includes("cervical")) hurt.add("spine");
-      if (l.includes("left arm") || l.includes("shoulder")) hurt.add("larm");
-      if (l.includes("right arm")) hurt.add("rarm");
-      if (l.includes("arm") && !l.includes("left") && !l.includes("right")) { hurt.add("larm"); hurt.add("rarm"); }
-      if (l.includes("fracture") || l.includes("limb")) { hurt.add("larm"); hurt.add("rarm"); }
-      if (l.includes("left leg") || l.includes("femur") || l.includes("tibia")) hurt.add("lleg");
-      if (l.includes("right leg")) hurt.add("rleg");
-      if (l.includes("leg") && !l.includes("left") && !l.includes("right")) { hurt.add("lleg"); hurt.add("rleg"); }
-    });
-  }
+  injuries.forEach(inj => {
+    const l = inj.toLowerCase();
+    if (l.includes("head") || l.includes("skull") || l.includes("brain") || l.includes("cranial") || l.includes("face")) hurt.add("head");
+    if (l.includes("chest") || l.includes("rib") || l.includes("thorax") || l.includes("lung") || l.includes("cardiac")) hurt.add("chest");
+    if (l.includes("abdomen") || l.includes("abdom") || l.includes("pelvis") || l.includes("internal")) hurt.add("abdomen");
+    if (l.includes("spine") || l.includes("spinal") || l.includes("cervical") || l.includes("neck")) hurt.add("spine");
+    if (l.includes("arm") || l.includes("shoulder") || l.includes("wrist") || l.includes("hand")) hurt.add("arms");
+    if (l.includes("leg") || l.includes("femur") || l.includes("tibia") || l.includes("knee") || l.includes("foot")) hurt.add("legs");
+  });
 
-  const zc = (k: string): { fill: string; stroke: string; opacity: number } => {
-    if (pending || !hurt.has(k)) return { fill: "#e8f5f0", stroke: "#00a86b", opacity: 0.45 };
-    if (k === "head" || k === "chest") return { fill: "#ff2d2d", stroke: "#aa0000", opacity: 0.88 };
-    return { fill: "#ff8800", stroke: "#cc5500", opacity: 0.78 };
-  };
-
-  const hurtArr = [...hurt];
-
-  const PULSE_POSITIONS: Record<string, [number, number]> = {
-    head: [80, 26], chest: [80, 76], abdomen: [80, 114], spine: [84, 94],
-    larm: [42, 84], rarm: [118, 84], lleg: [66, 165], rleg: [94, 165],
+  const getStyle = (part: string, color: string) => {
+    const isHurt = hurt.has(part);
+    return {
+      fill: isHurt ? `${color}33` : "#f4f6fb", // 20% opacity for fill
+      stroke: isHurt ? color : "#cdd4e4",
+      strokeWidth: isHurt ? 2.5 : 1.5,
+    };
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-      <svg viewBox="0 0 160 215" width={120} height={200} style={{ overflow: "visible", display: "block" }}>
-        {/* HEAD */}
-        <circle cx={80} cy={26} r={20} fill={zc("head").fill} stroke={zc("head").stroke} strokeWidth={2} opacity={zc("head").opacity} />
-        {/* NECK */}
-        <rect x={73} y={44} width={14} height={10} fill="#ecfdf5" stroke="#00a86b" strokeWidth="1.5" opacity={0.4} />
-        {/* CHEST / TORSO */}
-        <rect x={54} y={54} width={52} height={48} rx={5} fill={zc("chest").fill} stroke={zc("chest").stroke} strokeWidth={2} opacity={zc("chest").opacity} />
-        {/* ABDOMEN */}
-        <rect x={57} y={100} width={46} height={26} rx={4} fill={zc("abdomen").fill} stroke={zc("abdomen").stroke} strokeWidth={1.5} opacity={zc("abdomen").opacity} />
-        {/* SPINE LINE */}
-        <line x1={80} y1={54} x2={80} y2={126} stroke={hurt.has("spine") ? "#ff2d2d" : "#00a86b"} strokeWidth={hurt.has("spine") ? 3.5 : 1.5} opacity={0.75} strokeDasharray={hurt.has("spine") ? "none" : "3 3"} />
-        {/* LEFT ARM */}
-        <rect x={33} y={56} width={18} height={54} rx={8} fill={zc("larm").fill} stroke={zc("larm").stroke} strokeWidth={1.5} opacity={zc("larm").opacity} />
-        {/* RIGHT ARM */}
-        <rect x={109} y={56} width={18} height={54} rx={8} fill={zc("rarm").fill} stroke={zc("rarm").stroke} strokeWidth={1.5} opacity={zc("rarm").opacity} />
-        {/* LEFT LEG */}
-        <rect x={57} y={128} width={19} height={65} rx={7} fill={zc("lleg").fill} stroke={zc("lleg").stroke} strokeWidth={1.5} opacity={zc("lleg").opacity} />
-        {/* RIGHT LEG */}
-        <rect x={84} y={128} width={19} height={65} rx={7} fill={zc("rleg").fill} stroke={zc("rleg").stroke} strokeWidth={1.5} opacity={zc("rleg").opacity} />
-        {/* Pulse dots on injured zones */}
-        {hurtArr.map((k, idx) => {
-          const pos = PULSE_POSITIONS[k];
-          if (!pos) return null;
-          return (
-            <circle
-              key={k}
-              cx={pos[0]} cy={pos[1]} r={6}
-              fill="#ff2d2d" opacity={0.9}
-              style={{ animation: `bodyPulse 1.2s ${idx * 0.15}s ease-in-out infinite` }}
-            />
-          );
-        })}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
+      <svg viewBox="0 0 160 215" width={140} height={230} style={{ display: "block", marginBottom: "16px" }}>
+        {/* Head */}
+        <circle cx={80} cy={26} r={20} {...getStyle("head", "#ef4444")} />
+        {/* Neck */}
+        <rect x={73} y={44} width={14} height={10} {...getStyle("spine", "#f97316")} />
+        {/* Chest */}
+        <rect x={54} y={54} width={52} height={48} rx={5} {...getStyle("chest", "#f97316")} />
+        {/* Abdomen */}
+        <rect x={57} y={100} width={46} height={26} rx={4} {...getStyle("abdomen", "#ca8a04")} />
+        {/* Spine Line (Overlay) */}
+        {hurt.has("spine") && <line x1={80} y1={44} x2={80} y2={126} stroke="#eab308" strokeWidth={4} strokeLinecap="round" opacity={0.8} />}
+        {/* Arms */}
+        <rect x={33} y={56} width={18} height={54} rx={8} {...getStyle("arms", "#ca8a04")} />
+        <rect x={109} y={56} width={18} height={54} rx={8} {...getStyle("arms", "#ca8a04")} />
+        {/* Legs */}
+        <rect x={57} y={128} width={19} height={65} rx={7} {...getStyle("legs", "#ca8a04")} />
+        <rect x={84} y={128} width={19} height={65} rx={7} {...getStyle("legs", "#ca8a04")} />
       </svg>
 
-      {/* Injury labels */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", justifyContent: "center", maxWidth: "200px" }}>
-        {pending ? (
-          <span style={{ fontSize: "11px", color: "#9ca3af" }}>Assessment pending</span>
-        ) : injuries.length > 0 ? (
-          injuries.map(inj => (
-            <span key={inj} style={{ fontSize: "9px", background: "#fff0f0", color: "#cc0000", border: "1px solid #ff2d2d33", padding: "2px 7px", borderRadius: "2px" }}>{inj}</span>
-          ))
-        ) : (
-          <span style={{ fontSize: "11px", color: "#9ca3af" }}>No injuries predicted</span>
-        )}
+      {/* Legend */}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "12px", fontSize: "11px", color: "#4a5568", fontWeight: 600 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#ef4444" }} /> Head Trauma</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#f97316" }} /> Chest/Internal</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: "#eab308" }} /> Spine/Fracture</div>
       </div>
     </div>
   );
 }
 
-// ─── Patient Queue Card ────────────────────────────────────────────────────────
+// ─── Patient Card ─────────────────────────────────────────────────────────────
 
 function PatientCard({
-  patient, selected, etaSecs, bloodGroup, bloodLoading, onClick,
+  patient, selected, etaSecs, onClick,
 }: {
-  patient: Patient; selected: boolean; etaSecs: number; bloodGroup: string | null; bloodLoading: boolean; onClick: () => void;
+  patient: Patient; selected: boolean; etaSecs: number; onClick: () => void;
 }) {
   const sev = SEV_STYLES[patient.severity] || SEV_STYLES.MODERATE;
   const injuries = getInjuries(patient);
-  const isOnScene = patient.status === "ON_SCENE";
-  const isResolved = patient.status === "RESOLVED";
-  const hasUnits = patient.dispatchedUnits.some(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE" || u.status === "ON_SCENE");
-  const etaDisplay = isOnScene ? "ARRIVED" : isResolved ? "CLOSED" : !hasUnits ? "ETA —" : etaSecs === 0 ? "ARRIVING" : fmtEta(etaSecs);
-  const etaColor = isOnScene || isResolved ? "#00a86b" : (etaSecs < 180 && hasUnits ? "#cc0000" : "#00a86b");
+  const isArrived = patient.status === "ARRIVED" || patient.status === "RESOLVED";
+  const hasUnits = patient.dispatchedUnits.length > 0;
 
   return (
     <div onClick={onClick} style={{
-      backgroundColor: isResolved ? "#f9fafb" : "#fff",
-      border: `2px solid ${selected ? "#00a86b" : "#e5e7eb"}`,
-      borderLeft: `5px solid ${isOnScene || isResolved ? "#00a86b" : sev.border}`,
-      marginBottom: "10px",
-      padding: "14px",
+      background: "#ffffff",
+      borderTop: `1.5px solid ${selected ? "#4f46e5" : "#e5e9f2"}`,
+      borderRight: `1.5px solid ${selected ? "#4f46e5" : "#e5e9f2"}`,
+      borderBottom: `1.5px solid ${selected ? "#4f46e5" : "#e5e9f2"}`,
+      borderLeft: `3px solid ${isArrived ? "#16a34a" : sev.border}`,
+      borderRadius: "10px",
+      marginBottom: "12px",
+      padding: "16px",
       cursor: "pointer",
-      opacity: isResolved ? 0.65 : 1,
-      boxShadow: selected ? "0 2px 16px rgba(0,168,107,0.15)" : "0 1px 4px rgba(0,0,0,0.06)",
+      opacity: isArrived ? 0.7 : 1,
+      boxShadow: selected ? "0 4px 16px rgba(79,70,229,.1)" : "0 1px 3px rgba(13,17,27,.06)",
       transition: "all 0.15s",
     }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-        <span style={{ background: sev.bg, color: sev.text, border: `1px solid ${sev.border}`, fontSize: "10px", fontWeight: 700, letterSpacing: "1.5px", padding: "2px 8px", borderRadius: "2px" }}>{patient.severity}</span>
-        <span style={{ fontSize: isOnScene || isResolved ? "14px" : "24px", fontWeight: 800, color: etaColor, fontVariantNumeric: "tabular-nums", animation: etaSecs < 60 && hasUnits && !isOnScene && !isResolved ? "etaBlink 1s infinite" : "none" }}>
-          {etaDisplay}{isOnScene ? " ✓" : isResolved ? " ✓" : ""}
-        </span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
+        <div>
+          <span style={{ background: sev.bg, color: sev.text, border: `1px solid ${sev.border}`, fontSize: "11px", fontWeight: 700, padding: "3px 8px", borderRadius: "5px" }}>
+            {patient.severity}
+          </span>
+          <div style={{ fontFamily: MONO, fontSize: "14px", fontWeight: 600, color: "#0d1117", marginTop: "8px" }}>
+            {patient.incidentId.slice(0, 18)}…
+          </div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          {isArrived ? (
+            <div style={{ fontFamily: MONO, fontSize: "24px", fontWeight: 700, color: "#16a34a" }}>ARRIVED</div>
+          ) : (
+            <>
+              <div style={{ fontFamily: MONO, fontSize: "24px", fontWeight: 700, color: "#ef4444" }}>
+                {etaSecs === 0 && hasUnits ? "00:00" : fmtEta(etaSecs)}
+              </div>
+              <div style={{ fontSize: "10px", fontWeight: 700, color: "#f97316", letterSpacing: "1px", display: "flex", alignItems: "center", gap: "4px", justifyContent: "flex-end", marginTop: "2px" }}>
+                <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#f97316", animation: "pulseDot 1.2s infinite" }} />
+                EN ROUTE
+              </div>
+            </>
+          )}
+        </div>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-        <span style={{ fontSize: "13px", fontWeight: 600, color: "#111827" }}>{patient.vehicleNumber}</span>
-        <span style={{ fontSize: "12px", color: "#6b7280" }}>👤 {patient.passengers}</span>
+
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+        <span style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568", fontFamily: MONO }}>{patient.vehicleNumber}</span>
+        <span style={{ fontSize: "12px", color: "#8a94a6", fontWeight: 600 }}>👤 {patient.passengers} PAX</span>
       </div>
-      <div style={{ display: "flex", gap: "5px", flexWrap: "wrap", marginBottom: "8px" }}>
-        {isResolved
-          ? <span style={{ fontSize: "9px", background: "#f0fff8", color: "#006b3c", border: "1px solid #00a86b33", padding: "1px 6px", borderRadius: "2px" }}>CASE CLOSED</span>
-          : injuries.length > 0
-            ? injuries.slice(0, 2).map(inj => <span key={inj} style={{ fontSize: "9px", background: "#fff0f0", color: "#cc0000", border: "1px solid #ff2d2d33", padding: "1px 6px", borderRadius: "2px" }}>{inj}</span>)
-            : <span style={{ fontSize: "9px", color: "#9ca3af" }}>Assessment pending</span>
-        }
+
+      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
+        {injuries.length > 0 ? injuries.slice(0, 2).map((inj, i) => (
+          <span key={i} style={{ fontSize: "10px", background: "#f4f6fb", color: "#4a5568", border: "1px solid #e5e9f2", padding: "2px 8px", borderRadius: "6px" }}>{inj}</span>
+        )) : <span style={{ fontSize: "10px", color: "#8a94a6" }}>No injuries predicted</span>}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: "11px", fontWeight: 700, color: bloodGroup ? "#cc0000" : "#9ca3af" }}>
-          {bloodLoading ? "🩸 Fetching…" : bloodGroup ? `🩸 ${bloodGroup}` : "🩸 Unknown — O-"}
-        </span>
-        <span style={{ fontSize: "10px", color: "#00a86b", borderBottom: "1px solid #00a86b", cursor: "pointer" }}>VIEW →</span>
-      </div>
+
     </div>
   );
-}
-
-// ─── Checklist (per-patient, persisted in ref) ──────────────────────────────
-
-function buildItems(patient: Patient): { text: string; done: boolean }[] {
-  const claudeItems = parseChecklistItems(patient.hospitalPrep || patient.aiTriageJson?.hospitalPrep || "");
-  const all = [...FIXED_CHECKLIST, ...claudeItems.filter(c => !FIXED_CHECKLIST.some(f => f.toLowerCase() === c.toLowerCase()))];
-  return all.map(text => ({ text, done: false }));
 }
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 
 export default function HospitalDashboard() {
   const socketRef = useRef<Socket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [selected, setSelected] = useState<Patient | null>(null);
   const [etaMap, setEtaMap] = useState<Record<string, number>>({});
-  const [bloodMap, setBloodMap] = useState<Record<string, string | null>>({}); // null = unknown
-  const [bloodLoading, setBloodLoading] = useState<Record<string, boolean>>({});
-  // Map of incidentId → checklist items (persisted across patient switches)
+  const [bloodMap, setBloodMap] = useState<Record<string, string | null>>({});
   const checklistRef = useRef<Record<string, { text: string; done: boolean }[]>>({});
-  const [, forceUpdate] = useState(0); // trigger re-render on checklist change
-  const [now, setNow] = useState<Date | null>(null);
-
-  // Clock
-  useEffect(() => {
-    setNow(new Date());
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  // Fetch blood group for a patient
-  const fetchBlood = useCallback(async (vehicleNumber: string, incidentId: string) => {
-    if (bloodMap[incidentId] !== undefined || bloodLoading[incidentId]) return;
-    setBloodLoading(prev => ({ ...prev, [incidentId]: true }));
-    try {
-      const r = await fetch(`${API}/api/vehicle/${encodeURIComponent(vehicleNumber)}`);
-      if (!r.ok) throw new Error("not found");
-      const d = await r.json();
-      const bg = d.bloodGroup || d.vehicle?.bloodGroup || null;
-      setBloodMap(prev => ({ ...prev, [incidentId]: bg }));
-    } catch {
-      setBloodMap(prev => ({ ...prev, [incidentId]: null }));
-    } finally {
-      setBloodLoading(prev => ({ ...prev, [incidentId]: false }));
-    }
-  }, [bloodMap, bloodLoading]);
+  const [, forceUpdate] = useState(0);
 
   // Add / update patient in state
   const upsertPatient = useCallback((inc: Patient) => {
     setPatients(prev => {
       const exists = prev.find(p => p.incidentId === inc.incidentId);
       const next = exists ? prev.map(p => p.incidentId === inc.incidentId ? inc : p) : [inc, ...prev];
-      const newEtas: Record<string, number> = {};
-      next.forEach(p => { newEtas[p.incidentId] = getAmbEtaSecs(p); });
-      setEtaMap(cur => ({ ...cur, ...newEtas }));
-      return sortPatients(next, { ...etaMap, ...newEtas });
+      // Do not recreate EtaMap here; just return sorted patients using external logic or trust the interval
+      return sortPatients(next, etaMap);
     });
     setSelected(prev => {
-      if (prev?.incidentId === inc.incidentId) return inc; // Update selected
-      if (!prev) return inc; // Auto-select if nothing selected
+      if (prev?.incidentId === inc.incidentId) return inc;
+      if (!prev) return inc;
       return prev;
     });
-    // Ensure checklist exists for this patient
+
+    // Build checklist
     if (!checklistRef.current[inc.incidentId]) {
-      checklistRef.current[inc.incidentId] = buildItems(inc);
+      const claudeItems = parseChecklistItems(inc.hospitalPrep || inc.aiTriageJson?.hospitalPrep || "");
+      const all = [...FIXED_CHECKLIST, ...claudeItems];
+      checklistRef.current[inc.incidentId] = all.map(text => ({ text, done: false }));
     }
-    fetchBlood(inc.vehicleNumber, inc.incidentId);
-  }, [etaMap, fetchBlood]);
 
-  // Socket setup — runs once on mount
+    // Try to fetch blood group
+    if (bloodMap[inc.incidentId] === undefined) {
+      fetch(`${API}/api/vehicle/${encodeURIComponent(inc.vehicleNumber)}`)
+        .then(r => r.json())
+        .then(d => {
+          const bg = d.bloodGroup || d.vehicle?.bloodGroup || null;
+          setBloodMap(prev => ({ ...prev, [inc.incidentId]: bg }));
+        }).catch(() => {
+          setBloodMap(prev => ({ ...prev, [inc.incidentId]: null }));
+        });
+    }
+  }, [etaMap, bloodMap]);
+
+  // Socket setup
   useEffect(() => {
-    const s = io(API, { transports: ["websocket", "polling"], reconnectionDelay: 3000 });
+    const s = io(API, { transports: ["websocket", "polling"] });
     socketRef.current = s;
-
-    s.on("connect", () => { setIsConnected(true); setReconnecting(false); });
-    s.on("disconnect", () => { setIsConnected(false); setReconnecting(true); });
-    s.on("reconnect_attempt", () => setReconnecting(true));
-    s.on("reconnect", () => { setIsConnected(true); setReconnecting(false); });
-
-    // Join hospital room
     s.emit("join_room", "hospital_staff");
 
-    const onNew = (inc: Patient) => {
-      if (!inc.hospitalPrep && !inc.aiTriage) return; // skip untriaged
+    s.on("new_incident", (inc: Patient) => {
+      if (!inc.hospitalPrep && !inc.aiTriage) return;
       chime();
-      toast.success(`🏥 New patient incoming — ${inc.severity}`, {
-        duration: 5000,
-        style: { background: "#fff", border: "2px solid #00a86b", color: "#006b3c", fontWeight: 600 },
-      });
+      toast.success(`🚨 New patient en route!`, { style: { background: "#fef2f2", color: "#ef4444", border: "1.5px solid #fecaca", fontWeight: 600, fontFamily: FONT } });
       upsertPatient(inc);
-    };
+    });
 
     const onUpdate = (inc: Patient) => upsertPatient(inc);
-
-    const onAlert = (inc: Patient) => {
-      chime();
-      toast.success(`🚨 Hospital alert — ${inc.severity} | ${inc.vehicleNumber}`, {
-        duration: 6000,
-        style: { background: "#fff0f0", border: "2px solid #ff2d2d", color: "#cc0000", fontWeight: 600 },
-      });
-      upsertPatient(inc);
-    };
-
-    s.on("new_incident", onNew);
     s.on("status_update", onUpdate);
-    s.on("hospital_alert", onAlert);
+    s.on("hospital_alert", onUpdate);
     s.on("unit_dispatched", onUpdate);
     s.on("incident_resolved", onUpdate);
 
-    return () => {
-      s.off("new_incident", onNew);
-      s.off("status_update", onUpdate);
-      s.off("hospital_alert", onAlert);
-      s.off("unit_dispatched", onUpdate);
-      s.off("incident_resolved", onUpdate);
-      s.disconnect();
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { s.disconnect(); };
+  }, [upsertPatient]);
 
-  // Load existing incidents once
+  // Load active initially
   useEffect(() => {
     fetch(`${API}/api/incidents/active`).then(r => r.json()).then(d => {
       if (d.ok && Array.isArray(d.incidents)) {
-        d.incidents.filter((i: Patient) => i.hospitalPrep || i.aiTriage).forEach((inc: Patient) => upsertPatient(inc));
+        d.incidents.filter((i: Patient) => i.hospitalPrep || i.aiTriage).forEach(upsertPatient);
       }
-    }).catch(() => { /* ignore */ });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => { });
+  }, [upsertPatient]);
 
-  // ETA countdown
+  // ETA countdown loop
   useEffect(() => {
     const t = setInterval(() => {
       setEtaMap(prev => {
@@ -437,278 +360,226 @@ export default function HospitalDashboard() {
     return () => clearInterval(t);
   }, []);
 
-  // Checklist helpers
-  const getChecklist = (incidentId: string) => checklistRef.current[incidentId] || [];
-  const toggleCheck = useCallback((incidentId: string, i: number) => {
-    const items = checklistRef.current[incidentId];
-    if (!items) return;
-    items[i] = { ...items[i], done: !items[i].done };
-    forceUpdate(n => n + 1);
-  }, []);
-
-  // Sort patients when etaMap changes
+  // Use a separate interval just for sorting if etaMap has meaningfully changed order (avoiding deep re-renders)
   useEffect(() => {
-    if (patients.length <= 1) return;
-    setPatients(prev => sortPatients(prev, etaMap));
-  }, [etaMap]); // eslint-disable-line react-hooks/exhaustive-deps
+    const t = setInterval(() => {
+      setPatients(prev => prev.length > 1 ? sortPatients(prev, etaMap) : prev);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [etaMap]);
 
-  const selEta = selected ? (etaMap[selected.incidentId] ?? 0) : 0;
-  const selInjuries = selected ? getInjuries(selected) : [];
-  const selChecklist = selected ? getChecklist(selected.incidentId) : [];
-  const selBlood = selected ? bloodMap[selected.incidentId] : undefined;
-  const selBloodLoading = selected ? (bloodLoading[selected.incidentId] ?? false) : false;
-  const doneCount = selChecklist.filter(c => c.done).length;
-  const totalCount = selChecklist.length;
-  const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-  const progressColor = pct === 100 ? "#00a86b" : pct > 70 ? "#3b82f6" : pct > 40 ? "#ff8800" : "#cc0000";
-  const selUnits = selected?.dispatchedUnits.filter(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE") ?? [];
-  const selHasUnits = selected?.dispatchedUnits.some(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE") ?? false;
-
-  // Countdown color
-  const etaColor = selEta === 0 ? "#00a86b" : selEta < 60 ? "#cc0000" : selEta < 180 ? "#ff8800" : "#00a86b";
-  const etaText = !selHasUnits ? "—:——" : selEta === 0 ? "00:00" : fmtEta(selEta);
-
-  // Build notification log from timeline + known events
-  const buildLog = (p: Patient): string[] => {
-    const entries: string[] = [];
-    const t = new Date(p.createdAt).toLocaleTimeString("en-IN");
-    entries.push(`Alert received from DispatchAI at ${t}`);
-    if (p.severity) entries.push(`AI triage completed — severity: ${p.severity}`);
-    const dispatched = p.dispatchedUnits.filter(u => u.status !== "STANDBY");
-    if (dispatched.length) entries.push(`Units dispatched: ${dispatched.map(u => u.type.replace("_", " ")).join(", ")}`);
-    if (p.hospitalAlerted) entries.push(`Hospital alert sent by operator`);
-    if (Array.isArray(p.timeline)) {
-      p.timeline.forEach(e => {
-        const tStr = new Date(e.time).toLocaleTimeString("en-IN");
-        entries.push(`[${tStr}] ${e.event}`);
-      });
+  const toggleCheck = (id: string, idx: number) => {
+    const items = checklistRef.current[id];
+    if (items) {
+      items[idx].done = !items[idx].done;
+      forceUpdate(n => n + 1);
     }
-    return entries;
   };
 
+  const markArrived = () => {
+    if (!selected || !socketRef.current) return;
+    toast.success("Patient marked as arrived", { style: { background: "#f0fdf4", color: "#16a34a", border: "1.5px solid #bbf7d0", fontWeight: 600, fontFamily: FONT } });
+
+    fetch(`${API}/api/incident/${selected.incidentId}/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "ARRIVED" })
+    }).catch(() => { /* best-effort */ });
+
+    upsertPatient({ ...selected, status: "ARRIVED" });
+  };
+
+  const selEta = selected ? (etaMap[selected.incidentId] ?? 0) : 0;
+  const selChecklist = selected ? (checklistRef.current[selected.incidentId] || []) : [];
+  const selBlood = selected ? bloodMap[selected.incidentId] : null;
+  const doneCount = selChecklist.filter(c => c.done).length;
+  const numChecklist = selChecklist.length || 1;
+  const pct = Math.round((doneCount / numChecklist) * 100);
+  const isArrived = selected?.status === "ARRIVED" || selected?.status === "RESOLVED";
+
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafb", fontFamily: "'DM Sans', system-ui, sans-serif", color: "#111827" }}>
+    <div style={{ minHeight: "100vh", background: "#f4f6fb", fontFamily: FONT, color: "#0d1117" }}>
       <Toaster position="top-right" />
-      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
       <style>{`
         * { box-sizing: border-box; }
-        @keyframes bodyPulse { 0%,100%{opacity:0.9;r:6}55%{opacity:0.3;r:4} }
-        @keyframes etaBlink  { 0%,100%{opacity:1}50%{opacity:0.5} }
-        @keyframes logFadeIn { from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)} }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-thumb { background:#d1d5db; border-radius:2px; }
+        @keyframes pulseDot { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.5);opacity:0.6} }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: #cdd4e4; border-radius: 3px; }
       `}</style>
 
-      {/* ── STICKY HEADER ── */}
-      <header style={{ background: "#fff", borderBottom: "2px solid #e5e7eb", height: "56px", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 1px 6px rgba(0,0,0,0.07)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "7px" }}>
-            <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#00a86b", display: "inline-block" }} />
-            <span style={{ fontSize: "15px", fontWeight: 800, color: "#111827" }}>DispatchAI</span>
-            <span style={{ fontSize: "12px", color: "#9ca3af" }}>· Hospital Module</span>
+      {/* ── TOP NAV ── */}
+      <header style={{ background: "#ffffff", borderBottom: BORDER, height: "64px", padding: "0 32px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 100 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ fontSize: "20px" }}>🏥</span>
+            <span style={{ fontSize: "20px", fontWeight: 800, color: "#0d1117", letterSpacing: "-0.5px" }}>DISPATCH<span style={{ color: "#ef4444" }}>•</span>AI <span style={{ color: "#8a94a6", fontWeight: 600, fontSize: "16px", marginLeft: "4px" }}>— Hospital Portal</span></span>
           </div>
-          <div style={{ width: "1px", height: "22px", background: "#e5e7eb" }} />
-          <span style={{ fontSize: "14px", fontWeight: 600, color: "#374151" }}>🏥 City Trauma Center, Pune</span>
+          <div style={{ width: "1px", height: "32px", background: "#e5e9f2" }} />
+          <div style={{ display: "flex", gap: "24px", fontSize: "14px", fontWeight: 600, color: "#4a5568" }}>
+            <span style={{ color: "#4f46e5", borderBottom: "2px solid #4f46e5", paddingBottom: "20px", marginBottom: "-22px" }}>Dashboard</span>
+            <span style={{ cursor: "pointer" }}>Patients</span>
+            <span style={{ cursor: "pointer" }}>Prep Checklist</span>
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: "20px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-              {now ? now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) : "--:--:--"}
-            </div>
-            <div style={{ fontSize: "10px", color: "#9ca3af" }}>{now ? now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "Loading..."}</div>
-          </div>
-          <div style={{ background: "#fff8f0", border: "1px solid #ff8800", borderRadius: "4px", padding: "4px 12px", textAlign: "center" }}>
-            <div style={{ fontSize: "10px", color: "#c45300", fontWeight: 700, letterSpacing: "0.5px" }}>ER CAPACITY</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: "#c45300" }}>67%</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-            <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: isConnected ? "#00a86b" : "#cc0000" }} />
-            <span style={{ fontSize: "11px", fontWeight: 600, color: isConnected ? "#006b3c" : "#cc0000" }}>
-              {reconnecting ? "RECONNECTING..." : isConnected ? "LIVE" : "OFFLINE"}
-            </span>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <span style={{ fontFamily: MONO, fontSize: "14px", fontWeight: 600, color: "#0d1117" }}>KEM Hospital, ER</span>
+          <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#eef2ff", color: "#4f46e5", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>Dr</div>
         </div>
       </header>
 
-      {/* ── 2-COLUMN ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "380px 1fr", minHeight: "calc(100vh - 56px)" }}>
+      {/* ── 3-COLUMN LAYOUT ── */}
+      <div style={{ display: "grid", gridTemplateColumns: "320px 1fr 340px", minHeight: "calc(100vh - 64px)" }}>
 
-        {/* ══ LEFT — Queue ═══════════════════════════════════════════════════ */}
-        <div style={{ borderRight: "2px solid #e5e7eb", background: "#fff", display: "flex", flexDirection: "column", height: "calc(100vh - 56px)", position: "sticky", top: "56px" }}>
-          <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid #e5e7eb" }}>
-            <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "2px" }}>INCOMING PATIENTS</div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "24px", fontWeight: 800, color: "#111827" }}>
-                {patients.length} <span style={{ fontSize: "14px", color: "#6b7280", fontWeight: 500 }}>en route</span>
+        {/* LEFT — INCOMING QUEUE */}
+        <div style={{ borderRight: BORDER, background: "#f8f9ff", display: "flex", flexDirection: "column", height: "calc(100vh - 64px)", position: "sticky", top: "64px" }}>
+          <div style={{ padding: "24px 20px 16px", borderBottom: BORDER }}>
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Incoming Patients</div>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <span style={{ background: "#4f46e5", color: "#ffffff", borderRadius: "8px", padding: "4px 12px", fontSize: "16px", fontWeight: 700, fontFamily: MONO }}>
+                {patients.length}
               </span>
-              <span style={{ fontSize: "10px", background: patients.some(p => p.severity === "CRITICAL") ? "#fff0f0" : "#f0fff8", color: patients.some(p => p.severity === "CRITICAL") ? "#cc0000" : "#006b3c", border: `1px solid ${patients.some(p => p.severity === "CRITICAL") ? "#ff2d2d" : "#00a86b"}`, padding: "3px 10px", fontWeight: 700, borderRadius: "3px" }}>
-                {patients.some(p => p.severity === "CRITICAL") ? "🔴 CRITICAL INCOMING" : "● MONITORING"}
-              </span>
+              <span style={{ fontSize: "14px", fontWeight: 600, color: "#4a5568" }}>En route to ER</span>
             </div>
           </div>
-
-          <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
-            {patients.length === 0 ? (
-              <div style={{ paddingTop: "56px", textAlign: "center", color: "#9ca3af" }}>
-                <div style={{ width: "12px", height: "12px", borderRadius: "50%", background: "#00a86b", margin: "0 auto 12px", animation: "bodyPulse 2s ease-in-out infinite" }} />
-                <div style={{ fontSize: "14px", fontWeight: 600, color: "#374151", marginBottom: "4px" }}>No incoming patients.</div>
-                <div style={{ fontSize: "12px" }}>System monitoring active.</div>
-              </div>
-            ) : patients.map(p => (
-              <PatientCard
-                key={p.incidentId}
-                patient={p}
-                selected={selected?.incidentId === p.incidentId}
-                etaSecs={etaMap[p.incidentId] ?? 0}
-                bloodGroup={bloodMap[p.incidentId] ?? null}
-                bloodLoading={bloodLoading[p.incidentId] ?? false}
-                onClick={() => setSelected(p)}
-              />
+          <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
+            {patients.map(p => (
+              <PatientCard key={p.incidentId} patient={p} selected={selected?.incidentId === p.incidentId} etaSecs={etaMap[p.incidentId] ?? 0} onClick={() => setSelected(p)} />
             ))}
+            {patients.length === 0 && (
+              <div style={{ textAlign: "center", paddingTop: "40px", color: "#8a94a6", fontSize: "14px", fontWeight: 500 }}>
+                No incoming patients.<br />Monitoring frequencies...
+              </div>
+            )}
           </div>
         </div>
 
-        {/* ══ RIGHT — Detail ══════════════════════════════════════════════════ */}
-        <div style={{ overflowY: "auto", padding: "20px 24px" }}>
+        {/* CENTER — PATIENT DETAIL */}
+        <div style={{ padding: "32px 40px", overflowY: "auto", height: "calc(100vh - 64px)" }}>
           {!selected ? (
-            <div style={{ paddingTop: "80px", textAlign: "center", color: "#9ca3af" }}>
-              <div style={{ fontSize: "48px", marginBottom: "12px" }}>🏥</div>
-              <div style={{ fontSize: "16px", color: "#6b7280", fontWeight: 600 }}>Select a patient from the queue</div>
-              <div style={{ fontSize: "12px", marginTop: "6px" }}>Pre-arrival details will appear here</div>
+            <div style={{ textAlign: "center", paddingTop: "120px", color: "#8a94a6" }}>
+              <div style={{ fontSize: "48px", marginBottom: "16px" }}>🩺</div>
+              <div style={{ fontSize: "18px", fontWeight: 600, color: "#4a5568" }}>Select a patient from the queue</div>
+              <div style={{ fontSize: "14px", marginTop: "8px" }}>View detailed diagnostics, AI triage, and prepare the ER.</div>
             </div>
           ) : (
-            <div style={{ maxWidth: "880px" }}>
-
-              {/* ── ETA Hero ── */}
-              <div style={{ background: "#fff", border: "2px solid #e5e7eb", borderTop: `5px solid ${etaColor}`, padding: "20px 24px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ maxWidth: "800px", margin: "0 auto" }}>
+              {/* Patient Header */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "32px" }}>
                 <div>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "4px" }}>
-                    {selEta === 0 && selHasUnits ? "STATUS" : "ARRIVING IN"}
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
+                    <div style={{ fontFamily: MONO, fontSize: "28px", fontWeight: 800, color: "#0d1117" }}>{selected.incidentId}</div>
+                    {isArrived && <span style={{ background: "#f0fdf4", color: "#16a34a", border: "1px solid #bbf7d0", padding: "4px 10px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>ARRIVED</span>}
                   </div>
-                  <div style={{ fontSize: "56px", fontWeight: 800, color: etaColor, fontVariantNumeric: "tabular-nums", lineHeight: 1, animation: selEta < 60 && selHasUnits ? "etaBlink 1s infinite" : "none" }}>
-                    {selEta === 0 && selHasUnits ? "ARRIVING NOW" : etaText}
-                  </div>
-                  <div style={{ fontSize: "11px", color: "#9ca3af", marginTop: "4px" }}>
-                    {selHasUnits ? "via ground ambulance" : "Awaiting dispatch from 112 operator"}
-                  </div>
+                  <div style={{ fontSize: "14px", color: "#4a5568", fontWeight: 600 }}>{selected.vehicleNumber} • {selected.passengers} Passengers • {selected.createdAt && !isNaN(new Date(selected.createdAt).getTime()) ? new Date(selected.createdAt).toLocaleTimeString() : "--:--"}</div>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: "18px", fontWeight: 700, color: "#111827", marginBottom: "4px" }}>{selected.vehicleNumber}</div>
-                  <div style={{ fontSize: "12px", color: "#6b7280" }}>G-Force: <strong style={{ color: selected.gforce > 12 ? "#cc0000" : "#374151" }}>{selected.gforce?.toFixed(1)}g</strong></div>
-                  <div style={{ fontSize: "12px", color: "#6b7280" }}>Severity: <strong style={{ color: SEV_STYLES[selected.severity]?.text }}>{selected.severity}</strong></div>
-                  {/* Blood group safety */}
-                  {selBloodLoading ? (
-                    <div style={{ marginTop: "6px", fontSize: "11px", color: "#9ca3af" }}>🩸 Fetching patient data…</div>
-                  ) : selBlood ? (
-                    <div style={{ marginTop: "6px", fontSize: "16px", fontWeight: 800, color: "#cc0000" }}>🩸 {selBlood}</div>
-                  ) : (
-                    <div style={{ marginTop: "6px", background: "#cc0000", color: "#fff", padding: "4px 10px", fontSize: "11px", fontWeight: 700, lineHeight: 1.4 }}>
-                      🩸 Blood group UNKNOWN<br />Use O- (universal donor) until confirmed
-                    </div>
-                  )}
-                </div>
+                <span style={{ fontSize: "12px", fontWeight: 700, padding: "4px 12px", borderRadius: "6px", ...SEV_STYLES[selected.severity], border: `1.5px solid ${SEV_STYLES[selected.severity].border}` }}>
+                  {selected.severity}
+                </span>
               </div>
 
-              {/* ── Detail grid ── */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "14px" }}>
-                {/* SVG Body Diagram */}
-                <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "16px" }}>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "10px" }}>PREDICTED INJURIES</div>
-                  <BodyDiagram injuries={selInjuries} pending={!selected.aiTriageJson} />
+              {/* Body Diagram & Vitals */}
+              <div style={{ background: "#ffffff", border: BORDER, borderRadius: "12px", padding: "32px", marginBottom: "24px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "32px", boxShadow: "0 1px 3px rgba(13,17,27,.06)" }}>
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "16px" }}>Predicted Trauma Zones</div>
+                  <BodyDiagram injuries={getInjuries(selected)} />
                 </div>
-
-                {/* Patient info */}
-                <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "16px" }}>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "10px" }}>PATIENT INFO</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-                    {[
-                      { label: "Passengers", value: String(selected.passengers) },
-                      { label: "Impact Force", value: `${selected.gforce?.toFixed(1)}g` },
-                      { label: "GPS Lat", value: `${selected.gps.lat.toFixed(4)}°N` },
-                      { label: "GPS Lng", value: `${selected.gps.lng.toFixed(4)}°E` },
-                    ].map(f => (
-                      <div key={f.label} style={{ background: "#f9fafb", padding: "8px", borderRadius: "4px" }}>
-                        <div style={{ fontSize: "9px", color: "#9ca3af", marginBottom: "2px", textTransform: "uppercase", letterSpacing: "0.8px" }}>{f.label}</div>
-                        <div style={{ fontSize: "14px", fontWeight: 600, color: "#111827" }}>{f.value}</div>
-                      </div>
-                    ))}
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "16px" }}>Incident Telemetry</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div style={{ background: "#f4f6fb", border: BORDER, borderRadius: "8px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568" }}>Impact Force</span>
+                      <span style={{ fontFamily: MONO, fontSize: "18px", fontWeight: 700, color: selected.gforce > 12 ? "#ef4444" : "#0d1117" }}>{selected.gforce?.toFixed(1)}g</span>
+                    </div>
+                    <div style={{ background: "#f4f6fb", border: BORDER, borderRadius: "8px", padding: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568" }}>Airbags Deployed</span>
+                      <span style={{ fontFamily: MONO, fontSize: "16px", fontWeight: 600, color: "#0d1117" }}>Yes (Dual)</span>
+                    </div>
                   </div>
                   {selected.aiTriageJson?.fireRisk && (
-                    <div style={{ marginTop: "10px", background: "#fff0f0", border: "1px solid #ff2d2d", padding: "6px 10px", fontSize: "11px", color: "#cc0000", fontWeight: 700 }}>🔥 FIRE RISK — ensure decontamination</div>
-                  )}
-                  {selected.aiTriageJson?.extractionNeeded && (
-                    <div style={{ marginTop: "6px", background: "#fff8f0", border: "1px solid #ff8800", padding: "6px 10px", fontSize: "11px", color: "#c45300", fontWeight: 700 }}>⚙️ EXTRACTION NEEDED</div>
-                  )}
-                </div>
-              </div>
-
-              {/* ── Preparation Checklist ── */}
-              <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "16px 20px", marginBottom: "14px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase" }}>PREPARATION CHECKLIST</div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "12px", fontWeight: 700, color: pct === 100 ? "#00a86b" : "#374151" }}>
-                      {doneCount}/{totalCount} complete
-                      {pct === 100 && <span style={{ marginLeft: "6px", background: "#00a86b", color: "#fff", fontSize: "8px", padding: "1px 6px", letterSpacing: "1px", borderRadius: "2px" }}>READY</span>}
-                    </span>
-                    <div style={{ width: "90px", height: "6px", background: "#f3f4f6", borderRadius: "3px", overflow: "hidden" }}>
-                      <div style={{ height: "100%", width: `${pct}%`, background: progressColor, transition: "width 0.3s, background 0.3s" }} />
+                    <div style={{ marginTop: "16px", background: "#fef2f2", border: "1.5px solid #fecaca", borderRadius: "8px", padding: "10px", fontSize: "12px", color: "#ef4444", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span style={{ fontSize: "16px" }}>🔥</span> HIGH FIRE RISK EXPOSURE
                     </div>
-                  </div>
+                  )}
                 </div>
-                {selChecklist.map((item, i) => (
-                  <label key={i} style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", padding: "7px 0", borderBottom: "1px solid #f3f4f6" }}>
-                    <input type="checkbox" checked={item.done} onChange={() => toggleCheck(selected.incidentId, i)} style={{ width: "16px", height: "16px", marginTop: "1px", accentColor: "#00a86b", flexShrink: 0 }} />
-                    <span style={{ fontSize: "13px", color: item.done ? "#9ca3af" : i < FIXED_CHECKLIST.length ? "#111827" : "#374151", textDecoration: item.done ? "line-through" : "none", fontWeight: i < FIXED_CHECKLIST.length ? 600 : 400, lineHeight: 1.4 }}>
-                      {i < FIXED_CHECKLIST.length && <span style={{ fontSize: "9px", color: "#00a86b", marginRight: "5px", fontWeight: 700 }}>ALWAYS</span>}
-                      {item.text}
-                    </span>
-                  </label>
-                ))}
-                {selChecklist.length === 0 && <div style={{ fontSize: "12px", color: "#9ca3af" }}>Generating checklist…</div>}
               </div>
 
-              {/* ── AI Clinical Assessment ── */}
+              {/* AI Summary */}
               {selected.aiTriage && (
-                <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "16px 20px", marginBottom: "14px" }}>
-                  <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "8px" }}>AI CLINICAL ASSESSMENT</div>
-                  <div style={{ fontSize: "13px", color: "#374151", lineHeight: 1.75, background: "#f8fafb", padding: "12px", borderLeft: "3px solid #00a86b" }}>{selected.aiTriage}</div>
+                <div style={{ background: "#ffffff", border: BORDER, borderRadius: "12px", padding: "24px", marginBottom: "24px", boxShadow: "0 1px 3px rgba(13,17,27,.06)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px" }}>AI Clinical Summary</div>
+                    <span style={{ fontSize: "11px", fontFamily: MONO, background: "#eef2ff", color: "#4f46e5", padding: "2px 8px", borderRadius: "4px" }}>Claude Sonnet</span>
+                  </div>
+                  <div style={{ background: "#f8f9ff", borderLeft: "3px solid #4f46e5", padding: "16px", fontSize: "14px", color: "#4a5568", lineHeight: 1.6, borderRadius: "0 8px 8px 0" }}>
+                    {selected.aiTriage}
+                  </div>
                 </div>
               )}
 
-              {/* ── Units en route ── */}
-              <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "14px 20px", marginBottom: "14px" }}>
-                <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "10px" }}>UNITS EN ROUTE</div>
-                {selUnits.length === 0 ? (
-                  <div style={{ fontSize: "12px", color: "#9ca3af" }}>Awaiting dispatch from 112 operator</div>
-                ) : (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                    {selUnits.map(u => (
-                      <div key={u.type} style={{ background: "#f9fafb", border: "1px solid #e5e7eb", padding: "8px 14px", display: "flex", gap: "8px", alignItems: "center", borderRadius: "4px" }}>
-                        <span style={{ fontSize: "20px" }}>{UNIT_ICONS[u.type] || "🚒"}</span>
-                        <div>
-                          <div style={{ fontSize: "11px", fontWeight: 700, color: "#374151" }}>{u.type.replace("_", " ")}</div>
-                          <div style={{ fontSize: "10px", color: "#6b7280" }}>ETA: {u.eta}</div>
-                          <div style={{ fontSize: "9px", color: u.status === "ON_SCENE" ? "#00a86b" : "#ff8800", fontWeight: 600 }}>{u.status.replace("_", " ")}</div>
-                        </div>
-                      </div>
-                    ))}
+              {/* Hindi Summary */}
+              {selected.aiTriageJson?.hindiSummary && (
+                <div style={{ background: "#ffffff", border: BORDER, borderRadius: "12px", padding: "24px", boxShadow: "0 1px 3px rgba(13,17,27,.06)" }}>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "16px" }}>Paramedic Briefing (Hindi)</div>
+                  <div style={{ background: "#fff7ed", border: "1.5px solid #fed7aa", padding: "16px", fontSize: "15px", color: "#9a3412", lineHeight: 1.6, borderRadius: "8px" }}>
+                    {selected.aiTriageJson.hindiSummary}
                   </div>
-                )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT — PREP CHECKLIST */}
+        <div style={{ borderLeft: BORDER, background: "#ffffff", padding: "24px 20px", display: "flex", flexDirection: "column", height: "calc(100vh - 64px)", position: "sticky", top: "64px" }}>
+          {!selected ? (
+            <div style={{ color: "#8a94a6", fontSize: "13px", textAlign: "center", marginTop: "40px" }}>Patient needs to be selected</div>
+          ) : (
+            <>
+              {/* Preparation Status */}
+              <div style={{ marginBottom: "32px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "#8a94a6", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "16px" }}>Preparation Status</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "8px" }}>
+                  <span style={{ fontSize: "32px", fontWeight: 800, color: pct === 100 ? "#16a34a" : "#0d1117", fontFamily: MONO, lineHeight: 1 }}>{pct}%</span>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#8a94a6", marginBottom: "4px" }}>{doneCount} of {numChecklist} ready</span>
+                </div>
+                <div style={{ height: "6px", background: "#f4f6fb", borderRadius: "3px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${pct}%`, background: pct === 100 ? "#16a34a" : "#4f46e5", transition: "width 0.3s ease" }} />
+                </div>
               </div>
 
-              {/* ── Notification log ── */}
-              <div style={{ background: "#fff", border: "1px solid #e5e7eb", padding: "14px 20px" }}>
-                <div style={{ fontSize: "10px", fontWeight: 700, color: "#9ca3af", letterSpacing: "1.5px", textTransform: "uppercase", marginBottom: "8px" }}>NOTIFICATION LOG</div>
-                <div style={{ maxHeight: "150px", overflowY: "auto" }}>
-                  {buildLog(selected).map((entry, i) => (
-                    <div key={i} style={{ fontSize: "11px", color: i === 0 ? "#374151" : "#9ca3af", marginBottom: "3px", fontFamily: "'Courier New', monospace", animation: "logFadeIn 0.3s ease-out" }}>
-                      {entry}
-                    </div>
+              {/* Checklist */}
+              <div style={{ flex: 1, overflowY: "auto", marginBottom: "24px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {selChecklist.map((item, i) => (
+                    <label key={i} style={{ display: "flex", alignItems: "flex-start", gap: "12px", cursor: "pointer", padding: "8px", borderRadius: "8px", background: item.done ? "#f8f9ff" : "#ffffff", border: `1.5px solid ${item.done ? "#e5e9f2" : "transparent"}`, transition: "all 0.2s" }}>
+                      <input type="checkbox" checked={item.done} onChange={() => toggleCheck(selected.incidentId, i)} style={{ width: "18px", height: "18px", accentColor: "#4f46e5", marginTop: "1px", cursor: "pointer" }} />
+                      <span style={{ fontSize: "14px", color: item.done ? "#8a94a6" : "#0d1117", fontWeight: item.done ? 500 : 600, textDecoration: item.done ? "line-through" : "none", lineHeight: 1.4 }}>
+                        {item.text}
+                      </span>
+                    </label>
                   ))}
                 </div>
               </div>
-            </div>
+
+              {/* Blood Requirement */}
+              <div style={{ background: "#fef2f2", border: "1.5px solid #fecaca", borderRadius: "10px", padding: "16px", marginBottom: "24px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "#ef4444", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "4px" }}>Blood Requirement</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <span style={{ fontSize: "24px", fontWeight: 800, color: "#dc2626" }}>{selBlood || "O− (UNKN)"}</span>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#ef4444" }}>Crossmatch ASAP</span>
+                </div>
+              </div>
+
+              {/* Patient Arrived Button */}
+              <button
+                onClick={markArrived}
+                disabled={isArrived}
+                style={{ width: "100%", padding: "16px", background: isArrived ? "#f0fdf4" : "#16a34a", color: isArrived ? "#16a34a" : "#ffffff", border: `1.5px solid ${isArrived ? "#bbf7d0" : "#16a34a"}`, borderRadius: "10px", fontSize: "15px", fontWeight: 700, fontFamily: FONT, cursor: isArrived ? "not-allowed" : "pointer", boxShadow: isArrived ? "none" : "0 4px 12px rgba(22,163,74,.2)", transition: "all 0.2s" }}
+              >
+                {isArrived ? "✓ Patient Arrived" : "Confirm Arrival"}
+              </button>
+            </>
           )}
         </div>
       </div>

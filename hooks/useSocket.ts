@@ -1,56 +1,35 @@
-"use client";
+import { useEffect, useState } from 'react'
+import { io, Socket } from 'socket.io-client'
 
-import { useEffect, useRef, useState } from "react";
-import { io, type Socket } from "socket.io-client";
-
-const SOCKET_URL =
-  process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
-
-// Module-level singleton — not recreated on re-renders
-let _socket: Socket | null = null;
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000'
+let socket: Socket | null = null
 
 function getSocket(): Socket {
-  if (!_socket) {
-    _socket = io(SOCKET_URL, {
-      transports: ["websocket", "polling"],
-      autoConnect: true,
+  if (!socket) {
+    socket = io(SOCKET_URL, {
+      transports: ['websocket', 'polling'],
       reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-    });
+      reconnectionAttempts: 10,
+      reconnectionDelay: 2000,
+      timeout: 10000,
+    })
   }
-  return _socket;
+  return socket
 }
 
-export interface UseSocketReturn {
-  socket: Socket | null;
-  isConnected: boolean;
-}
-
-export function useSocket(): UseSocketReturn {
-  const [isConnected, setIsConnected] = useState(false);
-  const socketRef = useRef<Socket | null>(null);
-
+export function useSocket() {
+  const [isConnected, setIsConnected] = useState(false)
   useEffect(() => {
-    const s = getSocket();
-    socketRef.current = s;
-
-    // Sync initial state
-    setIsConnected(s.connected);
-
-    const onConnect = () => setIsConnected(true);
-    const onDisconnect = () => setIsConnected(false);
-
-    s.on("connect", onConnect);
-    s.on("disconnect", onDisconnect);
-
+    const s = getSocket()
+    const onConnect = () => setIsConnected(true)
+    const onDisconnect = () => setIsConnected(false)
+    s.on('connect', onConnect)
+    s.on('disconnect', onDisconnect)
+    if (s.connected) setIsConnected(true)
     return () => {
-      // Remove only our listeners — do NOT disconnect the singleton
-      s.off("connect", onConnect);
-      s.off("disconnect", onDisconnect);
-    };
-  }, []);
-
-  return { socket: socketRef.current, isConnected };
+      s.off('connect', onConnect)
+      s.off('disconnect', onDisconnect)
+    }
+  }, [])
+  return { socket: getSocket(), isConnected }
 }

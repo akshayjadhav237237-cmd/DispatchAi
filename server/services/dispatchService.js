@@ -169,6 +169,7 @@ export function simulateUnitProgression(io, incident) {
             io.to("dispatch_operators").emit("status_update", memInc);
             io.to("hospital_staff").emit("incident_update", memInc);
             io.to(`vehicle_${memInc.vehicleNumber}`).emit("status_update", memInc);
+            io.to("dispatch_operators").emit("unit_status_update", { unitId: unit.id || "AMB-014", status: "ON_SCENE", incidentId: incident.incidentId });
           }
           return;
         }
@@ -187,6 +188,7 @@ export function simulateUnitProgression(io, incident) {
           io.to("dispatch_operators").emit("status_update", updated);
           io.to("hospital_staff").emit("incident_update", updated);
           io.to(`vehicle_${updated.vehicleNumber}`).emit("status_update", updated);
+          io.to("dispatch_operators").emit("unit_status_update", { unitId: unit.id || "AMB-014", status: "ON_SCENE", incidentId: incident.incidentId });
         }
       } catch (e) { console.error("Unit ON_SCENE progression error:", e.message); }
     }, etaMs);

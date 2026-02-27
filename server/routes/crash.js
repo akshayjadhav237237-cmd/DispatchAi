@@ -173,6 +173,24 @@ router.get("/incidents/active", async (_req, res, next) => {
   }
 });
 
+// GET /api/incidents
+router.get("/incidents", async (req, res, next) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    let incidents;
+
+    if (usingMemory()) {
+      incidents = memoryDb.incidents.slice(0, limit);
+    } else {
+      incidents = await Incident.find().sort({ createdAt: -1 }).limit(limit).lean();
+    }
+
+    return res.json({ ok: true, incidents });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/incident/:id/resolve
 router.post("/incident/:id/resolve", async (req, res, next) => {
   try {
@@ -208,6 +226,57 @@ router.post("/incident/:id/resolve", async (req, res, next) => {
 
     if (!incident) {
       return res.status(404).json({ ok: false, error: "Incident not found" });
+    }
+
+    return res.json({ ok: true, incident });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/incident/:id/status
+router.post("/incident/:id/status", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    let incident;
+    const io = req.app.get("io");
+
+    if (usingMemory()) {
+      incident = memoryDb.incidents.find((i) => i.incidentId === id) || null;
+      if (incident) {
+        incident.status = status;
+        incident.timeline.push({
+          event: status,
+          timestamp: new Date(),
+          details: `Status updated to ${status}.`,
+        });
+      }
+    } else {
+      incident = await Incident.findOneAndUpdate(
+        { incidentId: id },
+        {
+          status: status,
+          $push: {
+            timeline: {
+              event: status,
+              timestamp: new Date(),
+              details: `Status updated to ${status}.`,
+            },
+          },
+        },
+        { new: true },
+      ).lean();
+    }
+
+    if (!incident) {
+      return res.status(404).json({ ok: false, error: "Incident not found" });
+    }
+
+    if (io) {
+      io.to("dispatch_operators").emit("status_update", incident);
+      io.to("hospital_staff").emit("incident_update", incident);
+      io.to(`vehicle_${incident.vehicleNumber}`).emit("status_update", incident);
     }
 
     return res.json({ ok: true, incident });

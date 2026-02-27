@@ -157,7 +157,7 @@ export default function PhoneSensorPage() {
             ) {
                 crashTriggeredRef.current = true;
                 if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-                setCountdown(10);
+                setCountdown(5);
                 setScreen("countdown");
                 screenRef.current = "countdown";
             }
@@ -539,7 +539,7 @@ export default function PhoneSensorPage() {
                     <button
                         onClick={() => {
                             if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-                            setCountdown(10);
+                            setCountdown(5);
                             setScreen("countdown");
                             screenRef.current = "countdown";
                         }}

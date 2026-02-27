@@ -58,71 +58,87 @@ export default function IncidentCard({
     return () => clearInterval(t);
   }, [createdAt]);
 
-  const color = SEVERITY_COLORS[severity] || "#9ca3af";
-  const bg = SEVERITY_BG[severity] || "rgba(255,255,255,0.05)";
+  const severityLower = severity.toLowerCase();
 
   return (
     <div
       onClick={onClick}
       style={{
-        padding: "12px 14px",
-        borderBottom: "1px solid var(--border)",
-        borderLeft: selected
-          ? "3px solid var(--cyan, #00e5ff)"
-          : isCritical
-            ? "3px solid #ff2d2d"
-            : "3px solid transparent",
+        position: "relative",
+        border: selected ? "1px solid var(--border-active)" : "1px solid var(--border-subtle)",
+        borderLeft: selected ? `4px solid var(--color-cyan)` : `4px solid var(--color-${severityLower === 'moderate' ? 'cyan' : severityLower === 'high' ? 'amber' : severityLower})`,
+        backgroundColor: selected ? "var(--bg-panel-hover)" : "var(--bg-panel)",
+        boxShadow: selected ? "0 0 15px rgba(0, 229, 255, 0.1)" : "none",
+        padding: "12px",
         cursor: "pointer",
-        backgroundColor: selected ? "rgba(0,229,255,0.05)" : isCritical ? "rgba(255,45,45,0.04)" : "transparent",
-        transition: "background 0.15s",
-        animation: isCritical && !selected ? "criticalPulse 2.5s ease-in-out infinite" : "none",
+        transition: "all 0.2s ease",
+        fontFamily: "var(--font-mono)",
+        overflow: "hidden",
+        marginBottom: "8px",
       }}
     >
-      <style>{`@keyframes criticalPulse { 0%,100%{border-left-color:#ff2d2d}50%{border-left-color:#ff7777} }`}</style>
-      {/* Row 1: severity badge + time */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
-        <span style={{
-          backgroundColor: bg,
-          color,
-          border: `1px solid ${color}55`,
-          borderRadius: "2px",
-          fontSize: "9px",
-          fontWeight: 700,
-          letterSpacing: "1.5px",
-          padding: "2px 6px",
-          fontFamily: "var(--font-mono, monospace)",
-          boxShadow: isCritical ? "0 0 8px rgba(255,45,45,0.5)" : "none",
-        }}>{severity}</span>
-        <span style={{ fontSize: "9px", color: "var(--text-dim)", fontFamily: "var(--font-mono, monospace)" }}>{ago}</span>
+      {/* Background glow for critical */}
+      {isCritical && !selected && (
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "linear-gradient(90deg, rgba(255,45,45,0.08) 0%, transparent 100%)",
+          pointerEvents: "none",
+          animation: "pulse-red 2.5s ease-in-out infinite",
+        }} />
+      )}
+
+      {/* Selected animated progress line */}
+      {selected && (
+        <div style={{
+          position: "absolute", bottom: 0, left: 0, height: "2px",
+          background: "var(--color-cyan)",
+          animation: "typewriter 2s linear infinite",
+        }} />
+      )}
+
+      {/* HEADER SECTION */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+        <div style={{ zIndex: 1 }}>
+          <div style={{ fontSize: "14px", fontWeight: "bold", color: "#fff", letterSpacing: "1px", fontFamily: "var(--font-display)" }}>
+            INCIDENT {incidentId}
+          </div>
+          <div style={{ fontSize: "10px", color: "var(--text-dim)", marginTop: "2px" }}>
+            {ago}
+          </div>
+        </div>
+        <div className={`badge-${severityLower}`} style={{ zIndex: 1 }}>
+          {severity}
+        </div>
       </div>
 
-      {/* Row 2: incident ID */}
-      <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text)", letterSpacing: "0.5px", marginBottom: "3px", fontFamily: "var(--font-mono, monospace)" }}>
-        {incidentId}
+      {/* VEHICLE & GPS SECTION */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "8px", borderTop: "1px dotted rgba(255,255,255,0.1)", paddingTop: "8px", zIndex: 1, position: "relative" }}>
+        <div>
+          <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", textTransform: "uppercase" }}>VEHICLE</div>
+          <div style={{ fontSize: "11px", color: "var(--color-cyan)", fontWeight: "bold" }}>{vehicleNumber || 'UNKNOWN'}</div>
+        </div>
+        <div>
+          <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", textTransform: "uppercase" }}>LOCATION</div>
+          <div style={{ fontSize: "11px", color: "var(--color-green)" }}>
+            {gps ? `${gps.lat.toFixed(4)}N, ${gps.lng.toFixed(4)}E` : "Signal Lost"}
+          </div>
+        </div>
       </div>
 
-      {/* Row 3: location + passengers */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-        <span style={{ fontSize: "10px", color: "var(--text-dim)" }}>
-          📍 {gps.lat.toFixed(3)}°N, {gps.lng.toFixed(3)}°E
-        </span>
-        <span style={{ fontSize: "10px", color: "var(--text-dim)" }}>👤 {passengers}</span>
+      {/* METRICS SECTION */}
+      <div style={{ display: "flex", gap: "12px", zIndex: 1, position: "relative" }}>
+        <div>
+          <span style={{ fontSize: "8px", color: "var(--text-dim)", marginRight: "4px" }}>PAX:</span>
+          <span style={{ fontSize: "11px", color: "#fff" }}>{passengers || 1}</span>
+        </div>
+        <div style={{ flex: 1 }}>
+          <span style={{ fontSize: "8px", color: "var(--text-dim)", marginRight: "4px" }}>TRIAGE:</span>
+          <span style={{ fontSize: "10px", color: aiTriage ? "#00e5ff" : "var(--text-dim)", fontStyle: aiTriage ? "normal" : "italic" }}>
+            {aiTriage ? "COMPLETED" : "PENDING..."}
+          </span>
+        </div>
       </div>
 
-      {/* Row 4: vehicle + triage status */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: "9px", color: "#4b5563", fontFamily: "var(--font-mono, monospace)" }}>{vehicleNumber}</span>
-        <span style={{
-          fontSize: "8px",
-          padding: "1px 5px",
-          letterSpacing: "1px",
-          backgroundColor: aiTriage ? "rgba(0,255,136,0.1)" : "rgba(255,170,0,0.1)",
-          color: aiTriage ? "#00ff88" : "#ffaa00",
-          border: `1px solid ${aiTriage ? "#00ff8844" : "#ffaa0044"}`,
-        }}>
-          {aiTriage ? "AI TRIAGED" : "PROCESSING"}
-        </span>
-      </div>
     </div>
   );
 }

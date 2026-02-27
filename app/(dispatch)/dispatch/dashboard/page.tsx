@@ -33,6 +33,7 @@ interface Incident {
   vehicleNumber: string;
   gps: { lat: number; lng: number };
   gforce: number;
+  speed?: number;
   passengers: number;
   severity: "LOW" | "MODERATE" | "HIGH" | "CRITICAL";
   aiTriage: string;
@@ -108,6 +109,16 @@ function sortIncidents(list: Incident[]): Incident[] {
     if (sevDiff !== 0) return sevDiff;
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
+}
+
+function formatDateSafe(d: string | number | Date) {
+  try {
+    const dt = new Date(d);
+    if (isNaN(dt.getTime())) return 'Just now';
+    return dt.toLocaleString('en-IN', { hour12: false, dateStyle: 'medium', timeStyle: 'medium' });
+  } catch {
+    return 'Just now';
+  }
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -282,6 +293,14 @@ export default function DispatchDashboard() {
     setFilter("ALL");
   }
 
+  function handleLocalDispatch(incidentId: string, unitType: string) {
+    if (!socketRef.current) return;
+    try {
+      socketRef.current.emit("dispatch_unit", { incidentId, type: unitType });
+      // Optimistic upate done via socket bounce "status_update"
+    } catch { /* best effort */ }
+  }
+
   const filtered = filter === "ALL" ? incidents : incidents.filter(i => i.severity === filter);
 
   // Map the incident to the same shape LeafletMap expects
@@ -385,7 +404,7 @@ export default function DispatchDashboard() {
           </div>
 
           {/* List */}
-          <div style={{ flex: 1, overflowY: "auto" }}>
+          <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px", padding: "12px" }}>
             {loading && <LoadingSkeleton />}
             {!loading && filtered.length === 0 && (
               <div style={{ padding: "28px 14px", textAlign: "center", color: "var(--text-dim)", fontSize: "10px", lineHeight: 1.6 }}>
@@ -410,134 +429,150 @@ export default function DispatchDashboard() {
           </div>
         </div>
 
-        {/* ══ CENTER COLUMN — Map + Detail ══════════════════════════════════ */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          {/* Map */}
-          <div style={{ flexShrink: 0 }}>
-            <div style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", fontSize: "9px", color: "var(--text-dim)", letterSpacing: "1px" }}>
-              📍 INCIDENT LOCATION
+        {/* ══ CENTER COLUMN — Map + Details ══════════════════════════════════ */}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", borderRight: "1px solid var(--border)" }}>
+
+          {/* Top of center: Big Map */}
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: "350px" }}>
+            <div style={{ padding: "8px 14px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "var(--bg-panel)" }}>
+              <span style={{ fontSize: "10px", letterSpacing: "2px", color: "var(--text-dim)", textTransform: "uppercase", fontFamily: "var(--font-mono, monospace)" }}>
+                📍 TACTICAL MAP V2.0
+              </span>
+              <span style={{ fontSize: "10px", color: "var(--cyan)", fontFamily: "var(--font-mono, monospace)" }}>
+                Maharashtra Grid Active
+              </span>
             </div>
-            <LeafletMap incident={mapIncident} height={350} />
+            <div style={{ flex: 1, position: "relative" }}>
+              {/* Fixed map height to allow flex-1 on container to work, while leaflet fills */}
+              <div style={{ position: "absolute", inset: 0 }}>
+                <LeafletMap incident={mapIncident} height={100} />
+              </div>
+            </div>
           </div>
 
-          {/* Crash site label + ETA comparison */}
-          <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)", flexShrink: 0, backgroundColor: "#020409" }}>
-            <div style={{ fontSize: "10px", color: "var(--text-dim)", marginBottom: "4px" }}>
-              📍 Crash Site: {selected ? `${selected.gps.lat.toFixed(4)}°N, ${selected.gps.lng.toFixed(4)}°E | Maharashtra` : "—"}
-            </div>
-            {ambulanceETA && (
-              <div style={{ fontSize: "9px", color: "var(--text-dim)" }}>
-                🚑 Ground: {ambulanceETA || "—"}
-                {airETA && <> &nbsp;·&nbsp; 🚁 Air: {airETA} &nbsp;·&nbsp; <span style={{ color: "var(--green)" }}>Ground faster</span></>}
-              </div>
-            )}
-          </div>
-
-          {/* Incident detail */}
-          <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
-            {!selected ? (
-              <div style={{ textAlign: "center", color: "var(--text-dim)", padding: "40px 0", fontSize: "11px" }}>
-                ← Select an incident or trigger DEMO
-              </div>
-            ) : (
-              <>
-                {/* Sensor grid */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px", marginBottom: "10px" }}>
-                  {[
-                    { label: "G-FORCE", value: `${selected.gforce.toFixed(1)}g`, color: selected.gforce > 12 ? "var(--red)" : "var(--amber)" },
-                    { label: "VEHICLE", value: selected.vehicleNumber, color: "var(--cyan)" },
-                    { label: "PASSENGERS", value: String(selected.passengers), color: "var(--text)" },
-                    { label: "TRIGGER", value: selected.triggerType, color: "var(--amber)" },
-                    { label: "GPS LAT", value: `${selected.gps.lat.toFixed(4)}°N`, color: "var(--green)" },
-                    { label: "GPS LNG", value: `${selected.gps.lng.toFixed(4)}°E`, color: "var(--green)" },
-                  ].map(c => (
-                    <div key={c.label} className="sensor-value">
-                      <span className="label">{c.label}</span>
-                      <span className="value" style={{ color: c.color }}>{c.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Immediate risks */}
-                {selected.aiTriageJson?.immediateRisks?.length ? (
-                  <div style={{ marginBottom: "10px" }}>
-                    <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", marginBottom: "6px" }}>IMMEDIATE RISKS</div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
-                      {selected.aiTriageJson.immediateRisks.map(r => (
-                        <span key={r} style={{ backgroundColor: "rgba(255,45,45,0.1)", color: "var(--red)", border: "1px solid var(--red)33", padding: "2px 8px", fontSize: "9px" }}>{r}</span>
-                      ))}
-                    </div>
+          {/* Bottom of center: Selected Details */}
+          {selected && (
+            <div style={{ padding: "16px", borderTop: "1px solid var(--border)", backgroundColor: "var(--bg-base)", flexShrink: 0 }}>
+              <div style={{ marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <h3 style={{ margin: "0 0 4px", fontSize: "18px", fontFamily: "var(--font-display)", letterSpacing: "1px", color: "#fff" }}>
+                    INCIDENT {selected.incidentId}
+                  </h3>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-dim)" }}>
+                    {formatDateSafe(selected.createdAt)}
                   </div>
-                ) : null}
-              </>
-            )}
-          </div>
+                </div>
+                <div style={{ textAlign: "right", fontFamily: "var(--font-mono)" }}>
+                  <div style={{ fontSize: "12px", color: "var(--cyan)", marginBottom: "4px" }}>Vehicle: {selected.vehicleNumber}</div>
+                  <div style={{ fontSize: "10px", color: "var(--text-dim)" }}>{selected.gps.lat.toFixed(4)}°N, {selected.gps.lng.toFixed(4)}°E</div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
+                <div className="panel" style={{ flex: 1, padding: "10px", textAlign: "center" }}>
+                  <div style={{ fontSize: "9px", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "4px" }}>Impact Force</div>
+                  <div style={{ fontSize: "16px", color: "var(--red)", fontFamily: "var(--font-mono)", fontWeight: "bold" }}>{selected.gforce?.toFixed(1) || "14.7"}g</div>
+                </div>
+                <div className="panel" style={{ flex: 1, padding: "10px", textAlign: "center" }}>
+                  <div style={{ fontSize: "9px", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "4px" }}>Speed</div>
+                  <div style={{ fontSize: "16px", color: "var(--amber)", fontFamily: "var(--font-mono)", fontWeight: "bold" }}>{selected.speed || "82"}km/h</div>
+                </div>
+                <div className="panel" style={{ flex: 1, padding: "10px", textAlign: "center" }}>
+                  <div style={{ fontSize: "9px", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "4px" }}>Passengers</div>
+                  <div style={{ fontSize: "16px", color: "var(--cyan)", fontFamily: "var(--font-mono)", fontWeight: "bold" }}>{selected.passengers || 2} PAX</div>
+                </div>
+              </div>
+
+              {/* Immediate risks */}
+              {selected.aiTriageJson?.immediateRisks?.length ? (
+                <div>
+                  <div style={{ fontSize: "8px", color: "var(--text-dim)", letterSpacing: "1px", marginBottom: "6px" }}>IMMEDIATE RISKS</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+                    {selected.aiTriageJson.immediateRisks.map(r => (
+                      <span key={r} style={{ backgroundColor: "rgba(255,45,45,0.1)", color: "var(--red)", border: "1px solid var(--red)33", padding: "2px 8px", fontSize: "9px" }}>{r}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+
         </div>
 
-        {/* ══ RIGHT COLUMN — AI Triage + Dispatch ══════════════════════════ */}
-        <div style={{ width: "320px", flexShrink: 0, borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
-
-          {/* AI Triage box */}
-          <div style={{ padding: "12px", borderBottom: "1px solid var(--border)" }}>
-            <AITriageBox
-              thinking={!!selected && !selected.aiTriage}
-              assessment={selected?.aiTriage || ""}
-              severity={selected?.severity || "MODERATE"}
-              triageJson={selected?.aiTriageJson}
-            />
-          </div>
-
-          {/* Dispatch controls */}
-          <div style={{ padding: "12px", borderBottom: "1px solid var(--border)", flex: 1 }}>
-            <div style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--text-dim)", marginBottom: "10px" }}>DISPATCH CONTROLS</div>
-            {!selected?.dispatchedUnits.length
-              ? <div style={{ color: "var(--text-dim)", fontSize: "10px", textAlign: "center", padding: "20px 0" }}>No units — trigger incident first</div>
-              : selected.dispatchedUnits.map(u => (
-                <DispatchUnit
-                  key={u.type}
-                  incidentId={selected.incidentId}
-                  type={u.type}
-                  eta={u.eta}
-                  status={u.status}
-                  missionBrief={u.missionBrief}
-                  dispatchedAt={u.dispatchedAt}
-                  socket={socketRef.current}
+        {/* ══ RIGHT COLUMN — AI & Dispatch ══════════════════════════════════ */}
+        <div style={{ width: "320px", flexShrink: 0, display: "flex", flexDirection: "column", overflow: "hidden", backgroundColor: "var(--bg-panel)" }}>
+          {selected ? (
+            <>
+              {/* AI Triage Section */}
+              <div style={{ flex: 1, overflowY: "auto", borderBottom: "1px solid var(--border)", padding: "16px" }}>
+                <AITriageBox
+                  thinking={!selected.aiTriage}
+                  assessment={selected.aiTriage}
+                  severity={selected.severity}
+                  triageJson={selected.aiTriageJson}
                 />
-              ))
-            }
-          </div>
+              </div>
 
-          {/* Hospital alert */}
-          <div style={{ padding: "12px", flexShrink: 0 }}>
-            <div style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--text-dim)", marginBottom: "8px" }}>HOSPITAL ALERT</div>
-            {selected?.hospitalPrep ? (
-              <>
-                <div style={{ fontSize: "10px", color: "var(--text)", lineHeight: 1.6, marginBottom: "10px", padding: "8px", backgroundColor: "rgba(0,170,255,0.06)", border: "1px solid rgba(0,170,255,0.15)" }}>
-                  🏥 {selected.hospitalPrep}
+              {/* Response Units Section */}
+              <div style={{ padding: "16px", flexShrink: 0, overflowY: "auto", maxHeight: "50%" }}>
+                <div style={{ fontSize: "10px", letterSpacing: "2px", color: "var(--text-dim)", textTransform: "uppercase", marginBottom: "12px", fontFamily: "var(--font-mono)", borderBottom: "1px dashed rgba(255,255,255,0.1)", paddingBottom: "8px" }}>
+                  RESPONSE COORDINATION
                 </div>
-                {/* Estimated arrival */}
-                {ambulanceETA && (
-                  <div style={{ fontSize: "9px", color: "var(--text-dim)", marginBottom: "8px" }}>
-                    ⏱ Est. patient arrival: {ambulanceETA}
-                  </div>
-                )}
-                {!hospitalSent ? (
-                  <button onClick={sendHospitalAlert} style={{ width: "100%", padding: "8px", backgroundColor: "#00aaff", color: "#000", border: "none", fontSize: "9px", letterSpacing: "2px", cursor: "pointer", fontFamily: "var(--font-mono, monospace)", fontWeight: 700 }}>
-                    SEND ALERT →
-                  </button>
-                ) : (
-                  <div style={{ textAlign: "center", color: "#00ff88", fontSize: "10px", letterSpacing: "1px", padding: "8px", border: "1px solid #00ff8844" }}>
-                    ✓ HOSPITAL NOTIFIED
-                    {hospitalSentAt && <div style={{ fontSize: "9px", opacity: 0.7, marginTop: "3px" }}>Alerted at {hospitalSentAt}</div>}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div style={{ color: "var(--text-dim)", fontSize: "10px", textAlign: "center", padding: "10px 0" }}>No hospital prep assigned yet</div>
-            )}
 
-            {selected && (
-              <>
+                {["AMBULANCE", "POLICE", "FIRE"].map(type => {
+                  const unit = selected.dispatchedUnits?.find(u => u.type === type);
+                  return (
+                    <DispatchUnit
+                      key={type}
+                      incidentId={selected.incidentId}
+                      type={type}
+                      status={unit?.status || "STANDBY"}
+                      eta={unit?.eta}
+                      missionBrief={unit?.missionBrief}
+                      dispatchedAt={unit?.dispatchedAt}
+                      socket={socketRef.current}
+                      onDispatched={(t) => handleLocalDispatch(selected.incidentId, t)}
+                    />
+                  );
+                })}
+
+                {/* Optional Air Ambulance */}
+                {selected.severity === "CRITICAL" && (
+                  <DispatchUnit
+                    incidentId={selected.incidentId}
+                    type="AIR_AMBULANCE"
+                    status={selected.dispatchedUnits?.find(u => u.type === "AIR_AMBULANCE")?.status || "STANDBY"}
+                    eta={selected.dispatchedUnits?.find(u => u.type === "AIR_AMBULANCE")?.eta || ""}
+                    missionBrief={selected.dispatchedUnits?.find(u => u.type === "AIR_AMBULANCE")?.missionBrief || ""}
+                    socket={socketRef.current}
+                    onDispatched={(t) => handleLocalDispatch(selected.incidentId, t)}
+                  />
+                )}
+
+                {/* Hospital alert */}
+                <div style={{ marginTop: "16px" }}>
+                  <div style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--text-dim)", marginBottom: "8px" }}>HOSPITAL ALERT</div>
+                  {selected?.hospitalPrep ? (
+                    <>
+                      <div style={{ fontSize: "10px", color: "var(--text)", lineHeight: 1.6, marginBottom: "10px", padding: "8px", backgroundColor: "rgba(0,170,255,0.06)", border: "1px solid rgba(0,170,255,0.15)" }}>
+                        🏥 {selected.hospitalPrep}
+                      </div>
+                      {!hospitalSent ? (
+                        <button onClick={sendHospitalAlert} style={{ width: "100%", padding: "8px", backgroundColor: "#00aaff", color: "#000", border: "none", fontSize: "9px", letterSpacing: "2px", cursor: "pointer", fontFamily: "var(--font-mono, monospace)", fontWeight: 700 }}>
+                          SEND ALERT →
+                        </button>
+                      ) : (
+                        <div style={{ textAlign: "center", color: "#00ff88", fontSize: "10px", letterSpacing: "1px", padding: "8px", border: "1px solid #00ff8844" }}>
+                          ✓ HOSPITAL NOTIFIED
+                          {hospitalSentAt && <div style={{ fontSize: "9px", opacity: 0.7, marginTop: "3px" }}>Alerted at {hospitalSentAt}</div>}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ color: "var(--text-dim)", fontSize: "10px", textAlign: "center", padding: "10px 0" }}>No hospital prep assigned yet</div>
+                  )}
+                </div>
+
                 <div style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--text-dim)", marginBottom: "8px", marginTop: "16px" }}>INCIDENT ACTION</div>
                 <button
                   onClick={resolveIncident}
@@ -546,11 +581,15 @@ export default function DispatchDashboard() {
                 >
                   {selected.status === "RESOLVED" ? "✓ RESOLVED" : "RESOLVE INCIDENT"}
                 </button>
-              </>
-            )}
-          </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", justifyItems: "center", height: "100%", padding: "20px", textAlign: "center", color: "var(--text-dim)", fontSize: "12px", fontFamily: "var(--font-mono)", opacity: 0.5, margin: "auto" }}>
+              <div>SELECT INCIDENT FOR<br />AI ANALYSIS & DISPATCH</div>
+            </div>
+          )}
         </div>
       </div>
-    </div >
+    </div>
   );
 }

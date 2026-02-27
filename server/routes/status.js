@@ -142,5 +142,22 @@ router.get("/vehicle/:vehicleNumber", async (req, res, next) => {
   }
 });
 
+// GET /api/vehicles
+router.get("/vehicles", async (req, res, next) => {
+  try {
+    let vehicles;
+
+    if (usingMemory()) {
+      vehicles = memoryDb.vehicles;
+    } else {
+      vehicles = await Vehicle.find().lean();
+    }
+
+    return res.json({ ok: true, vehicles });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;
 
