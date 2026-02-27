@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:4000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000';
 const VEHICLE_ID = "DAI-047";
 const VEHICLE_NUM = "MH12-AB-1234";
 const BASE_LAT = 19.0048;
@@ -224,7 +224,7 @@ export default function SimulatorPage() {
       setTimeout(async () => {
         const fetchStart = Date.now();
         try {
-          const r = await fetch(`${API}/api/crash-event`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          const r = await fetch(`${API_URL}/api/crash-event`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
           const d = await r.json();
           const ms = Date.now() - fetchStart;
           const id = d.incidentId || d.incident?._id || "INC-" + Date.now();

@@ -88,6 +88,7 @@ export default function PhoneSensorPage() {
     const [demoMode, setDemoMode] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [pendingThreshold, setPendingThreshold] = useState(DEFAULT_THRESHOLD);
+    const [passengers, setPassengers] = useState(1);
 
     // Passenger count
     const [passengers, setPassengers] = useState(1);
@@ -624,6 +625,36 @@ export default function PhoneSensorPage() {
                     </div>
                     <div style={{ textAlign: "center", fontSize: 10, color: "#00ff88", opacity: 0.5 }}>
                         {gpsAccuracy ? `Accuracy: ±${Math.round(gpsAccuracy)}m` : "Searching..."}
+                    </div>
+                </div>
+
+                {/* ── PASSENGER SELECTOR ── */}
+                <div style={{ width: "100%", maxWidth: 320, marginTop: 16 }}>
+                    <div style={{ fontSize: 12, color: "#00ff88", opacity: 0.8, letterSpacing: 2, marginBottom: 8, textAlign: "center" }}>
+                        HOW MANY PEOPLE IN CAR?
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                        {[1, 2, 3, 4, 5].map(num => (
+                            <button
+                                key={num}
+                                onClick={() => setPassengers(num)}
+                                style={{
+                                    flex: 1,
+                                    padding: "10px 0",
+                                    background: passengers === num ? "#00ff88" : "#0b1118",
+                                    color: passengers === num ? "#060a0f" : "#00ff88",
+                                    border: `1px solid ${passengers === num ? "#00ff88" : "#1a3a1a"}`,
+                                    fontSize: 16,
+                                    fontWeight: "bold",
+                                    fontFamily: M,
+                                    cursor: "pointer",
+                                    borderRadius: 4,
+                                    transition: "all 0.2s"
+                                }}
+                            >
+                                {num}
+                            </button>
+                        ))}
                     </div>
                 </div>
 

@@ -101,8 +101,12 @@ export default function SosPage() {
   const [dispatched, setDispatched] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+<<<<<<< HEAD
   const [passengerModalVisible, setPassengerModalVisible] = useState(false);
   const [passengers, setPassengers] = useState(1);
+=======
+  const [showPassengerModal, setShowPassengerModal] = useState(false);
+>>>>>>> 1e582c1 (fix: map tiles, eta countdown, passenger count, simulator api url)
 
   useEffect(() => { setProfile(loadProfile()); }, []);
 
@@ -165,9 +169,10 @@ export default function SosPage() {
     }, RETRY_INTERVAL_MS);
   }, [router, setIncident]);
 
-  const doSend = useCallback(async (triggerType: "MANUAL_SOS" | "AUTO") => {
+  const doSend = useCallback(async (triggerType: "MANUAL_SOS" | "AUTO", selectedPassengers?: number) => {
     if (sending || dispatched) return;
     setSending(true);
+    setShowPassengerModal(false);
 
     const gps = await getCurrentGPS();
 
@@ -175,7 +180,11 @@ export default function SosPage() {
       vehicleNumber: profile?.vehicleNumber || "UNKNOWN",
       gps,
       gforce: triggerType === "MANUAL_SOS" ? 0 : (gforce ?? 0),
+<<<<<<< HEAD
       passengers: passengers,
+=======
+      passengers: selectedPassengers ?? profile?.passengers ?? 1,
+>>>>>>> 1e582c1 (fix: map tiles, eta countdown, passenger count, simulator api url)
       triggerType,
       queuedAt: new Date().toISOString(),
     };
@@ -215,6 +224,7 @@ export default function SosPage() {
     }
   }, [profile, gforce, router, setIncident, socket, sending, dispatched, startRetryLoop]);
 
+<<<<<<< HEAD
   const handleTrigger = useCallback(() => {
     // Show passenger picker before sending
     setPassengerModalVisible(true);
@@ -225,6 +235,9 @@ export default function SosPage() {
     setPassengerModalVisible(false);
     doSend("MANUAL_SOS");
   }, [doSend]);
+=======
+  const handleTrigger = useCallback(() => { setShowPassengerModal(true); }, []);
+>>>>>>> 1e582c1 (fix: map tiles, eta countdown, passenger count, simulator api url)
 
   return (
     <div style={{ minHeight: "calc(100dvh - 80px)", backgroundColor: "#f8f9fa", display: "flex", flexDirection: "column", alignItems: "center", padding: "16px 16px 100px", gap: "20px" }}>
@@ -364,10 +377,66 @@ export default function SosPage() {
         </div>
       </a>
 
+      {/* Passenger Selection Modal */}
+      {showPassengerModal && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.6)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+          <div style={{ backgroundColor: "#fff", borderRadius: "16px", width: "100%", maxWidth: "340px", padding: "24px", textAlign: "center", boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)", animation: "modalSlideUp 0.3s ease-out" }}>
+            <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", color: "#111827", fontWeight: 700 }}>How many people need help?</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {[
+                { label: "Just Me", v: 1 },
+                { label: "2 People", v: 2 },
+                { label: "3+ People", v: 3 }
+              ].map(btn => (
+                <button
+                  key={btn.label}
+                  onClick={() => doSend("MANUAL_SOS", btn.v)}
+                  style={{
+                    padding: "14px",
+                    backgroundColor: "#f3f4f6",
+                    border: "2px solid #e5e7eb",
+                    borderRadius: "8px",
+                    color: "#374151",
+                    fontSize: "16px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    transition: "all 0.2s"
+                  }}
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                setShowPassengerModal(false);
+                setSending(false); // Make sure we reset state if they cancel here
+              }}
+              style={{
+                marginTop: "16px",
+                padding: "10px",
+                backgroundColor: "transparent",
+                border: "none",
+                color: "#6b7280",
+                fontSize: "14px",
+                fontWeight: 500,
+                cursor: "pointer"
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <style>{`
         @keyframes sos-ping {
           0%,100% { opacity: 1; transform: scale(1); }
           50%      { opacity: 0.4; transform: scale(0.8); }
+        }
+        @keyframes modalSlideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </div>
