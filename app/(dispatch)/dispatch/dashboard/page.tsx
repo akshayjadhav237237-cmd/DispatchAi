@@ -29,6 +29,7 @@ interface DispatchedUnit {
 }
 
 interface Incident {
+  _id?: string;
   incidentId: string;
   vehicleNumber: string;
   gps: { lat: number; lng: number };
@@ -197,21 +198,24 @@ export default function DispatchDashboard() {
         { duration: 5000, position: "top-right" }
       );
       setIncidents(prev => {
-        const exists = prev.find(i => i.incidentId === inc.incidentId);
-        const next = exists ? prev.map(i => i.incidentId === inc.incidentId ? inc : i) : [inc, ...prev];
+        const id = inc.incidentId || inc._id;
+        const exists = prev.find(i => (i.incidentId || i._id) === id);
+        const next = exists ? prev.map(i => (i.incidentId || i._id) === id ? inc : i) : [inc, ...prev];
         return sortIncidents(next);
       });
       setSelected(prev => prev ?? inc);   // Auto-select only if nothing selected
     };
 
     const onStatusUpdate = (inc: Incident) => {
-      setIncidents(prev => sortIncidents(prev.map(i => i.incidentId === inc.incidentId ? inc : i)));
-      setSelected(prev => prev?.incidentId === inc.incidentId ? inc : prev);
+      const id = inc.incidentId || inc._id;
+      setIncidents(prev => sortIncidents(prev.map(i => (i.incidentId || i._id) === id ? inc : i)));
+      setSelected(prev => (prev?.incidentId || prev?._id) === id ? inc : prev);
     };
 
     const onIncidentTriaged = (inc: Incident) => {
-      setIncidents(prev => sortIncidents(prev.map(i => i.incidentId === inc.incidentId ? inc : i)));
-      setSelected(prev => prev?.incidentId === inc.incidentId ? inc : prev);
+      const id = inc.incidentId || inc._id;
+      setIncidents(prev => sortIncidents(prev.map(i => (i.incidentId || i._id) === id ? inc : i)));
+      setSelected(prev => (prev?.incidentId || prev?._id) === id ? inc : prev);
     };
 
     s.on("new_incident", onNewIncident);
@@ -253,13 +257,14 @@ export default function DispatchDashboard() {
       setHospitalSent(false);
       setHospitalSentAt(null);
     }
-  }, [selected?.incidentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.incidentId, selected?._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function sendHospitalAlert() {
     if (!selected || hospitalSent) return;
-    socketRef.current?.emit("send_hospital_alert", { incidentId: selected.incidentId });
+    const id = selected.incidentId || selected._id;
+    socketRef.current?.emit("send_hospital_alert", { incidentId: id });
     try {
-      await fetch(`${API}/api/incident/${selected.incidentId}/hospital-alert`, {
+      await fetch(`${API}/api/incident/${id}/hospital-alert`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prep: selected.hospitalPrep }),
@@ -272,8 +277,9 @@ export default function DispatchDashboard() {
   async function resolveIncident() {
     if (!selected || selected.status === "RESOLVED") return;
     socketRef.current?.emit("resolve_incident", selected);
+    const id = selected.incidentId || selected._id;
     try {
-      await fetch(`${API}/api/incident/${selected.incidentId}/resolve`, {
+      await fetch(`${API}/api/incident/${id}/resolve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ details: "Resolved by Dispatch" }),
@@ -286,7 +292,7 @@ export default function DispatchDashboard() {
 
   // Map the incident to the same shape LeafletMap expects
   const mapIncident = selected ? {
-    incidentId: selected.incidentId,
+    incidentId: selected.incidentId || selected._id || "",
     gps: selected.gps,
     dispatchedUnits: selected.dispatchedUnits,
   } : null;
@@ -393,17 +399,17 @@ export default function DispatchDashboard() {
                 No active incidents.<br />System monitoring.
               </div>
             )}
-            {!loading && filtered.map(inc => (
+            {!loading && filtered.map((inc, index) => (
               <IncidentCard
-                key={inc.incidentId}
-                incidentId={inc.incidentId}
+                key={inc.incidentId || inc._id || inc.createdAt || `inc-${index}`}
+                incidentId={inc.incidentId || inc._id || `INC-UNKNOWN-${index}`}
                 severity={inc.severity}
                 createdAt={inc.createdAt}
                 gps={inc.gps}
                 passengers={inc.passengers}
                 aiTriage={inc.aiTriage}
                 vehicleNumber={inc.vehicleNumber}
-                selected={selected?.incidentId === inc.incidentId}
+                selected={(selected?.incidentId || selected?._id) === (inc.incidentId || inc._id)}
                 onClick={() => setSelected(inc)}
               />
             ))}

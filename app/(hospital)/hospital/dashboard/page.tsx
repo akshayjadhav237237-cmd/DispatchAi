@@ -25,6 +25,7 @@ interface TriageJson {
 }
 
 interface Patient {
+  _id?: string;
   incidentId: string;
   vehicleNumber: string;
   gps: { lat: number; lng: number };
@@ -577,14 +578,14 @@ export default function HospitalDashboard() {
                 <div style={{ fontSize: "14px", fontWeight: 600, color: "#374151", marginBottom: "4px" }}>No incoming patients.</div>
                 <div style={{ fontSize: "12px" }}>System monitoring active.</div>
               </div>
-            ) : patients.map(p => (
+            ) : patients.map((p, index) => (
               <PatientCard
-                key={p.incidentId}
-                patient={p}
-                selected={selected?.incidentId === p.incidentId}
-                etaSecs={etaMap[p.incidentId] ?? 0}
-                bloodGroup={bloodMap[p.incidentId] ?? null}
-                bloodLoading={bloodLoading[p.incidentId] ?? false}
+                key={p.incidentId || p._id || p.createdAt || `pat-${index}`}
+                patient={{ ...p, incidentId: p.incidentId || p._id || `INC-UNKNOWN-${index}` }}
+                selected={(selected?.incidentId || selected?._id) === (p.incidentId || p._id)}
+                etaSecs={etaMap[p.incidentId || p._id || ""] ?? 0}
+                bloodGroup={bloodMap[p.incidentId || p._id || ""] ?? null}
+                bloodLoading={bloodLoading[p.incidentId || p._id || ""] ?? false}
                 onClick={() => setSelected(p)}
               />
             ))}
