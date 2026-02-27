@@ -114,7 +114,7 @@ function sortIncidents(list: Incident[]): Incident[] {
 
 function PhaseBar({ status }: { status: string }) {
   const resolved = status === "RESOLVED";
-  const currentIdx = resolved ? 5 : (STATUS_ORDER[status] ?? 0);
+  const currentIdx = resolved ? PHASE_STEPS.length : (STATUS_ORDER[status] ?? 0);
 
   return (
     <div style={{ display: "flex", alignItems: "stretch", gap: "0", flex: 1 }}>
@@ -135,7 +135,7 @@ function PhaseBar({ status }: { status: string }) {
               )}
             </div>
             <span style={{ fontSize: "7px", marginTop: "3px", letterSpacing: "0.8px", color: done ? "#00ff88" : active ? "var(--cyan, #00e5ff)" : "#374151", fontFamily: "var(--font-mono, monospace)", whiteSpace: "nowrap" }}>
-              {done && !active ? "✓" : ""}{step.label}
+              {(done || active) && !active ? "✓ " : ""}{step.label}
             </span>
           </div>
         );
@@ -301,6 +301,8 @@ export default function DispatchDashboard() {
       display: "flex",
       flexDirection: "column",
       backgroundColor: "var(--bg, #060a0f)",
+      backgroundImage: "linear-gradient(rgba(0,255,200,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,200,0.03) 1px, transparent 1px)",
+      backgroundSize: "40px 40px",
       fontFamily: "var(--font-mono, monospace)",
       position: "relative",
       boxShadow: flashAlert ? "0 0 0 3px var(--red, #ff2d2d)" : "none",
@@ -309,16 +311,15 @@ export default function DispatchDashboard() {
 
       {/* ── Global animations ── */}
       <style>{`
-        @keyframes phaseDot   { 0%,100%{box-shadow:0 0 6px #00e5ff}50%{box-shadow:0 0 18px #00e5ff,0 0 6px #00e5ff} }
-        @keyframes skelPulse  { 0%,100%{opacity:0.4}50%{opacity:0.8} }
-        @keyframes flashBg    { 0%,100%{background:transparent}50%{background:rgba(255,45,45,0.06)} }
-        @keyframes badgePulse { 0%,100%{box-shadow:0 0 4px #ff2d2d}50%{box-shadow:0 0 14px #ff2d2d} }
+        @keyframes phaseDot { 0%,100%{box-shadow:0 0 6px #00e5ff}50%{box-shadow:0 0 18px #00e5ff,0 0 6px #00e5ff} }
+        @keyframes skelPulse { 0%,100%{opacity:0.4}50%{opacity:0.8} }
+        @keyframes flashBg { 0%,100%{background:transparent}50%{background:rgba(255,45,45,0.06)} }
+        @keyframes countPulse { 0%,100%{box-shadow: 0 0 8px rgba(255,45,45,0.4)} 50%{box-shadow: 0 0 16px rgba(255,45,45,0.8)} }
         .leaflet-container { background:#060a0f !important; }
         .sensor-value { background:var(--panel,#0b1118); border:1px solid var(--border); padding:8px 10px; }
         .sensor-value .label { display:block; font-size:8px; letter-spacing:1.5px; color:var(--text-dim); margin-bottom:4px; }
         .sensor-value .value { font-size:13px; font-weight:700; font-family:var(--font-mono,monospace); }
       `}</style>
-
 
 
       {/* ── Top navigation bar ── */}
@@ -361,7 +362,7 @@ export default function DispatchDashboard() {
               padding: "1px 6px",
               minWidth: "20px",
               textAlign: "center",
-              animation: incidents.length > 0 ? "badgePulse 1.5s ease-in-out infinite" : "none",
+              animation: incidents.length > 0 ? "countPulse 2s infinite" : "none"
             }}>
               {incidents.length}
             </span>

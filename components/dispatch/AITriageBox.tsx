@@ -62,9 +62,15 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
   const [hindiOpen, setHindiOpen] = useState(false);
   const [visibleBlocks, setVisibleBlocks] = useState(0);
   const filledBlocks = SEVERITY_BLOCKS[severity] || 5;
+<<<<<<< HEAD
   // Handle both 0-1 (0.87) and 0-100 (87) ranges from Claude, cap at 99
   const rawConf = triageJson?.confidence ?? 0.87;
   const confidencePct = Math.min(99, rawConf > 1 ? Math.round(rawConf) : Math.round(rawConf * 100));
+=======
+  // Cap confidence at 99%. Claude sometimes outputs values > 1.
+  const rawConf = triageJson?.confidence ?? 0.87;
+  const confidence = rawConf > 1 ? 0.99 : rawConf;
+>>>>>>> bb88f93 (fix: map tiles carto, eta countdown, dispatch ui polish)
 
   // Animate gauge blocks in one-by-one on result
   useEffect(() => {
@@ -105,7 +111,11 @@ export default function AITriageBox({ thinking, assessment, severity, triageJson
         </span>
         {!thinking && assessment && (
           <span style={{ fontSize: "9px", color: "#00ff88", fontFamily: "var(--font-mono, monospace)" }}>
+<<<<<<< HEAD
             {confidencePct}% confidence
+=======
+            {Math.round(confidence * 100)}% confidence
+>>>>>>> bb88f93 (fix: map tiles carto, eta countdown, dispatch ui polish)
           </span>
         )}
         {thinking && (

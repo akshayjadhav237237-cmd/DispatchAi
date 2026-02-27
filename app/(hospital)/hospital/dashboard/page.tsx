@@ -99,19 +99,27 @@ function parseEtaToSeconds(etaString: string): number {
   return 300; // fallback 5 minutes
 }
 
-const DEFAULT_ETA_SECS = 300; // 5 min fallback when server hasn't computed ETA yet
+const DEFAULT_ETAS: Record<string, number> = {
+  'AMBULANCE': 390, // 6m 30s
+  'POLICE': 255, // 4m 15s
+  'FIRE': 420, // 7m
+  'AIR_AMBULANCE': 720 // 12m
+};
 
 function getAmbEtaSecs(p: Patient): number {
   const dispatched = p.dispatchedUnits.filter(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE");
   const amb = dispatched.find(u => u.type === "AMBULANCE") ?? dispatched[0];
   const secondsAgo = (Date.now() - new Date(p.createdAt).getTime()) / 1000;
   if (!amb) {
-    // No unit dispatched yet — show 5-min countdown for fresh incidents
-    return secondsAgo < 120 ? DEFAULT_ETA_SECS : 0;
+    // No unit dispatched yet — show default countdown for fresh incidents
+    return secondsAgo < 120 ? 300 : 0;
   }
+
+  const defaultSeconds = DEFAULT_ETAS[amb.type] || 300;
   const etaSeconds = parseEtaToSeconds(amb.eta);
   // If ETA string is empty/0 and incident is fresh, use default
-  const initialEta = etaSeconds === 0 && secondsAgo < 30 ? 300 : etaSeconds;
+  const initialEta = etaSeconds === 0 && secondsAgo < 30 ? defaultSeconds : etaSeconds;
+
   const dispMs = amb.dispatchedAt ? new Date(amb.dispatchedAt).getTime() : new Date(p.createdAt).getTime();
   const elapsed = Math.floor((Date.now() - dispMs) / 1000);
   return Math.max(0, initialEta - elapsed);
