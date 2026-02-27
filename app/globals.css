@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+:root {
+  /* Core palette */
+  --bg: #060a0f;
+  --panel: #0b1118;
+  --panel2: #05070b;
+  --border: #111827;
+
+  --red: #ff2d2d;
+  --red-dim: #7f1717;
+  --amber: #ffaa00;
+  --green: #00ff88;
+  --green-dim: #0f766e;
+  --blue: #00aaff;
+  --blue-dim: #1d4ed8;
+  --cyan: #00e5ff;
+
+  --text: #e5e7eb;
+  --text-dim: #9ca3af;
+
+  /* Legacy aliases used in components */
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-red: var(--red);
+  --color-amber: var(--amber);
+  --color-green: var(--green);
+  --color-blue: var(--blue);
+  --color-cyan: var(--cyan);
+  --color-text-muted: var(--text-dim);
+  --color-border-subtle: var(--border);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  position: relative;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.04),
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0.15;
+  z-index: 0;
+}
+
+/* Custom scrollbar */
+*::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #020409;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(to bottom, var(--cyan), var(--red));
+  border-radius: 999px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cyan) #020409;
+}
+
+.font-header {
+  font-family: var(--font-header);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.panel {
+  position: relative;
+  border-radius: 0;
+  background: radial-gradient(
+      circle at top left,
+      rgba(0, 229, 255, 0.12),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at bottom right,
+      rgba(255, 45, 45, 0.14),
+      transparent 60%
+    ),
+    var(--panel);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.9),
+    0 18px 45px rgba(0, 0, 0, 0.8);
+  padding: 1.5rem;
+  overflow: hidden;
+}
+
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(148, 163, 184, 0.08),
+    rgba(148, 163, 184, 0.08) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.45;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+
+.panel-header-title {
+  font-family: var(--font-header);
+  letter-spacing: 0.35em;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.sensor-value {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0;
+  border: 1px solid var(--border);
+  background: radial-gradient(
+      circle at top,
+      rgba(15, 23, 42, 0.85),
+      transparent 55%
+    ),
+    #020617;
+}
+
+.sensor-value .label {
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.sensor-value .value {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.dispatch-badge {
+  letter-spacing: 0.22em;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--green);
+  box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.65);
+  animation: status-pulse 1.6s infinite;
+}
+
+@keyframes status-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(0, 255, 136, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0);
+  }
+}
+
