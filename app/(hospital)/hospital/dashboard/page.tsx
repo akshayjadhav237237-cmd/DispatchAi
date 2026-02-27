@@ -68,10 +68,12 @@ const FIXED_CHECKLIST = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Parses "4 min 12s" | "4m 12s" | "4:12" | "252" → seconds */
+/** Parses "4 min 12s" | "4m 12s" | "4:12" | "252" | "ARRIVING" → seconds */
 function parseEtaSecs(eta: string): number {
-  if (!eta) return 0;
+  if (!eta) return 300; // default 5 minutes
   const trimmed = eta.trim();
+  // Handle ARRIVING / 0 string edge cases
+  if (trimmed === "ARRIVING" || trimmed === "0") return 0;
   // "4:12" or "04:12"
   if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
     const [m, s] = trimmed.split(":").map(Number);
@@ -81,17 +83,21 @@ function parseEtaSecs(eta: string): number {
   if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
   const m = trimmed.match(/(\d+)\s*m(?:in)?/);
   const s = trimmed.match(/(\d+)\s*s(?:ec)?/);
-  return (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
+  const parsed = (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
+  return parsed > 0 ? parsed : 300; // fallback 5 minutes
 }
 
 function getAmbEtaSecs(p: Patient): number {
   const dispatched = p.dispatchedUnits.filter(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE");
   const amb = dispatched.find(u => u.type === "AMBULANCE") ?? dispatched[0];
   if (!amb) return 0;
-  const total = parseEtaSecs(amb.eta);
+  const etaSeconds = parseEtaSecs(amb.eta);
   const dispMs = amb.dispatchedAt ? new Date(amb.dispatchedAt).getTime() : new Date(p.createdAt).getTime();
   const elapsed = Math.floor((Date.now() - dispMs) / 1000);
-  return Math.max(0, total - elapsed);
+  // If parsed ETA is 0 but incident was just created (<30s ago), default to 5 min
+  const secondsAgo = (Date.now() - new Date(p.createdAt).getTime()) / 1000;
+  const initialEta = etaSeconds === 0 && secondsAgo < 30 ? 300 : etaSeconds;
+  return Math.max(0, initialEta - elapsed);
 }
 
 function fmtEta(s: number): string {

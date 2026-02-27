@@ -89,6 +89,9 @@ export default function PhoneSensorPage() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [pendingThreshold, setPendingThreshold] = useState(DEFAULT_THRESHOLD);
 
+    // Passenger count
+    const [passengers, setPassengers] = useState(1);
+
     // Profile
     const [profile, setProfile] = useState<SavedProfile | null>(null);
 
@@ -283,7 +286,7 @@ export default function PhoneSensorPage() {
             vehicleNumber: profile?.vehicleNumber || "UNKNOWN",
             gps: currentGps,
             gforce: peakRef.current,
-            passengers: profile?.passengers ?? 1,
+            passengers: passengers,
             engineTemp: 0,
             speedAtImpact: 0,
             triggerType: "PHONE_SENSOR",
@@ -581,6 +584,29 @@ export default function PhoneSensorPage() {
                         <div style={{ position: "absolute", top: -4, left: `${Math.min(100, (effectiveThreshold / effectiveThreshold) * 100)}%`, transform: "translateX(-50%)", width: 2, height: 24, background: "#ffaa00" }}>
                             <div style={{ position: "absolute", bottom: -14, left: "50%", transform: "translateX(-50%)", fontSize: 10, color: "#ffaa00", whiteSpace: "nowrap" }}>TRIGGER {effectiveThreshold}g</div>
                         </div>
+                    </div>
+                </div>
+
+                {/* ── PASSENGER SELECTOR ── */}
+                <div style={{ width: "100%", maxWidth: 320 }}>
+                    <div style={{ fontSize: 10, color: "#00ff88", opacity: 0.7, letterSpacing: 2, marginBottom: 10, textAlign: "center" }}>HOW MANY PEOPLE IN THE CAR?</div>
+                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                        {[1, 2, 3, 4, 5].map(n => (
+                            <button
+                                key={n}
+                                onClick={() => setPassengers(n)}
+                                style={{
+                                    width: 44, height: 44,
+                                    background: passengers === n ? "#00ff88" : "#0b1118",
+                                    color: passengers === n ? "#060a0f" : "#00ff88",
+                                    border: `1px solid ${passengers === n ? "#00ff88" : "#1a3a1a"}`,
+                                    fontSize: 16, fontWeight: "bold", fontFamily: M,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                {n}
+                            </button>
+                        ))}
                     </div>
                 </div>
 

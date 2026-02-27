@@ -101,6 +101,8 @@ export default function SosPage() {
   const [dispatched, setDispatched] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [passengerModalVisible, setPassengerModalVisible] = useState(false);
+  const [passengers, setPassengers] = useState(1);
 
   useEffect(() => { setProfile(loadProfile()); }, []);
 
@@ -173,7 +175,7 @@ export default function SosPage() {
       vehicleNumber: profile?.vehicleNumber || "UNKNOWN",
       gps,
       gforce: triggerType === "MANUAL_SOS" ? 0 : (gforce ?? 0),
-      passengers: profile?.passengers ?? 1,
+      passengers: passengers,
       triggerType,
       queuedAt: new Date().toISOString(),
     };
@@ -213,7 +215,16 @@ export default function SosPage() {
     }
   }, [profile, gforce, router, setIncident, socket, sending, dispatched, startRetryLoop]);
 
-  const handleTrigger = useCallback(() => { doSend("MANUAL_SOS"); }, [doSend]);
+  const handleTrigger = useCallback(() => {
+    // Show passenger picker before sending
+    setPassengerModalVisible(true);
+  }, []);
+
+  const handlePassengerSelect = useCallback((count: number) => {
+    setPassengers(count);
+    setPassengerModalVisible(false);
+    doSend("MANUAL_SOS");
+  }, [doSend]);
 
   return (
     <div style={{ minHeight: "calc(100dvh - 80px)", backgroundColor: "#f8f9fa", display: "flex", flexDirection: "column", alignItems: "center", padding: "16px 16px 100px", gap: "20px" }}>
@@ -271,6 +282,39 @@ export default function SosPage() {
         <p style={{ fontSize: "16px", fontWeight: 700, color: "#00aa55", margin: 0 }}>
           ✓ Emergency services notified! Redirecting…
         </p>
+      )}
+
+      {/* Passenger count modal */}
+      {passengerModalVisible && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ background: "#fff", borderRadius: "16px", padding: "28px 24px", width: "90%", maxWidth: "360px", textAlign: "center", boxShadow: "0 16px 48px rgba(0,0,0,0.25)" }}>
+            <div style={{ fontSize: "22px", marginBottom: "8px" }}>🚗</div>
+            <div style={{ fontSize: "17px", fontWeight: 700, color: "#111827", marginBottom: "4px" }}>How many people need help?</div>
+            <div style={{ fontSize: "13px", color: "#6b7280", marginBottom: "20px" }}>कितने लोगों को सहायता चाहिए?</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {[
+                { label: "Just Me", sub: "सिर्फ मैं", count: 1 },
+                { label: "2 People", sub: "2 लोग", count: 2 },
+                { label: "3+ People", sub: "3 या अधिक", count: 3 },
+              ].map(opt => (
+                <button
+                  key={opt.count}
+                  onClick={() => handlePassengerSelect(opt.count)}
+                  style={{ padding: "14px 16px", background: "#f9fafb", border: "2px solid #e5e7eb", borderRadius: "10px", fontSize: "15px", fontWeight: 600, color: "#111827", cursor: "pointer", textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+                >
+                  <span>{opt.label}</span>
+                  <span style={{ fontSize: "12px", color: "#9ca3af" }}>{opt.sub}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => setPassengerModalVisible(false)}
+              style={{ marginTop: "16px", background: "none", border: "none", color: "#9ca3af", fontSize: "13px", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Quick Info Cards */}
