@@ -309,34 +309,17 @@ export default function DispatchDashboard() {
 
       {/* ── Global animations ── */}
       <style>{`
-        @keyframes phaseDot { 0%,100%{box-shadow:0 0 6px #00e5ff}50%{box-shadow:0 0 18px #00e5ff,0 0 6px #00e5ff} }
-        @keyframes skelPulse { 0%,100%{opacity:0.4}50%{opacity:0.8} }
-        @keyframes flashBg { 0%,100%{background:transparent}50%{background:rgba(255,45,45,0.06)} }
+        @keyframes phaseDot   { 0%,100%{box-shadow:0 0 6px #00e5ff}50%{box-shadow:0 0 18px #00e5ff,0 0 6px #00e5ff} }
+        @keyframes skelPulse  { 0%,100%{opacity:0.4}50%{opacity:0.8} }
+        @keyframes flashBg    { 0%,100%{background:transparent}50%{background:rgba(255,45,45,0.06)} }
+        @keyframes badgePulse { 0%,100%{box-shadow:0 0 4px #ff2d2d}50%{box-shadow:0 0 14px #ff2d2d} }
         .leaflet-container { background:#060a0f !important; }
+        .sensor-value { background:var(--panel,#0b1118); border:1px solid var(--border); padding:8px 10px; }
+        .sensor-value .label { display:block; font-size:8px; letter-spacing:1.5px; color:var(--text-dim); margin-bottom:4px; }
+        .sensor-value .value { font-size:13px; font-weight:700; font-family:var(--font-mono,monospace); }
       `}</style>
 
-      {/* ── Desktop-only warning banner ── */}
-      <div style={{ display: "none" }} className="small-screen-warn" />
-      <style>{`
-        @media (max-width: 1024px) {
-          .small-screen-warn {
-            display: flex !important;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            backgroundColor: rgba(255,170,0,0.12);
-            border-bottom: 1px solid #ffaa00;
-            padding: 8px 16px;
-            fontSize: 11px;
-            color: #ffaa00;
-            letterSpacing: 1px;
-            fontFamily: monospace;
-          }
-        }
-      `}</style>
-      <div className="small-screen-warn">
-        ⚠ Best viewed on desktop — 1280px minimum width recommended
-      </div>
+
 
       {/* ── Top navigation bar ── */}
       <div style={{ height: "40px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px", flexShrink: 0 }}>
@@ -358,14 +341,28 @@ export default function DispatchDashboard() {
       </div>
 
       {/* ── 3-column body ── */}
-      <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+      <div style={{
+        flex: 1, display: "flex", overflow: "hidden",
+        backgroundImage: "linear-gradient(rgba(0,255,200,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,200,0.03) 1px, transparent 1px)",
+        backgroundSize: "40px 40px",
+      }}>
 
         {/* ══ LEFT COLUMN — Incidents ═══════════════════════════════════════ */}
         <div style={{ width: "280px", flexShrink: 0, borderRight: "1px solid var(--border)", display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
           {/* Header */}
           <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
             <span style={{ fontSize: "9px", letterSpacing: "2px", color: "var(--text-dim)" }}>ACTIVE INCIDENTS</span>
-            <span style={{ backgroundColor: "var(--red)", color: "#fff", borderRadius: "2px", fontSize: "10px", fontWeight: 700, padding: "1px 6px", minWidth: "20px", textAlign: "center" }}>
+            <span style={{
+              backgroundColor: "var(--red)",
+              color: "#fff",
+              borderRadius: "2px",
+              fontSize: "10px",
+              fontWeight: 700,
+              padding: "1px 6px",
+              minWidth: "20px",
+              textAlign: "center",
+              animation: incidents.length > 0 ? "badgePulse 1.5s ease-in-out infinite" : "none",
+            }}>
               {incidents.length}
             </span>
           </div>

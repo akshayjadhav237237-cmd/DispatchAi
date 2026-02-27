@@ -51,9 +51,10 @@ export default function IncidentCard({
   onClick,
 }: IncidentCardProps) {
   const [ago, setAgo] = useState(() => timeAgo(createdAt));
+  const isCritical = severity === "CRITICAL";
 
   useEffect(() => {
-    const t = setInterval(() => setAgo(timeAgo(createdAt)), 30000);
+    const t = setInterval(() => setAgo(timeAgo(createdAt)), 5000);
     return () => clearInterval(t);
   }, [createdAt]);
 
@@ -66,12 +67,18 @@ export default function IncidentCard({
       style={{
         padding: "12px 14px",
         borderBottom: "1px solid var(--border)",
-        borderLeft: selected ? "3px solid var(--cyan, #00e5ff)" : "3px solid transparent",
+        borderLeft: selected
+          ? "3px solid var(--cyan, #00e5ff)"
+          : isCritical
+            ? "3px solid #ff2d2d"
+            : "3px solid transparent",
         cursor: "pointer",
-        backgroundColor: selected ? "rgba(0,229,255,0.05)" : "transparent",
+        backgroundColor: selected ? "rgba(0,229,255,0.05)" : isCritical ? "rgba(255,45,45,0.04)" : "transparent",
         transition: "background 0.15s",
+        animation: isCritical && !selected ? "criticalPulse 2.5s ease-in-out infinite" : "none",
       }}
     >
+      <style>{`@keyframes criticalPulse { 0%,100%{border-left-color:#ff2d2d}50%{border-left-color:#ff7777} }`}</style>
       {/* Row 1: severity badge + time */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
         <span style={{
@@ -84,6 +91,7 @@ export default function IncidentCard({
           letterSpacing: "1.5px",
           padding: "2px 6px",
           fontFamily: "var(--font-mono, monospace)",
+          boxShadow: isCritical ? "0 0 8px rgba(255,45,45,0.5)" : "none",
         }}>{severity}</span>
         <span style={{ fontSize: "9px", color: "var(--text-dim)", fontFamily: "var(--font-mono, monospace)" }}>{ago}</span>
       </div>

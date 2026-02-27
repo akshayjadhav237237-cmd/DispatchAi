@@ -27,16 +27,33 @@ const UNIT_COLOR: Record<string, string> = {
 const STATUS_CONFIG: Record<string, { bg: string; color: string; blink: boolean }> = {
   STANDBY: { bg: "rgba(156,163,175,0.15)", color: "#9ca3af", blink: false },
   DISPATCHED: { bg: "rgba(255,170,0,0.15)", color: "#ffaa00", blink: true },
-  EN_ROUTE: { bg: "rgba(0,255,136,0.15)", color: "#00ff88", blink: true },
+  EN_ROUTE: { bg: "rgba(0,229,255,0.15)", color: "#00e5ff", blink: true },
   ON_SCENE: { bg: "rgba(0,255,136,0.2)", color: "#00ff88", blink: false },
 };
 
-/** Parse "4 min 12s" or "4m 12s" etc. → total seconds */
-function parseEta(eta: string): number {
-  if (!eta) return 0;
-  const m = eta.match(/(\d+)\s*min/);
-  const s = eta.match(/(\d+)\s*s(?:ec)?/);
-  return (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
+/** Default ETA seconds per unit type when server hasn't provided one yet */
+const DEFAULT_ETA_SECS: Record<string, number> = {
+  AMBULANCE: 390, // 6 min 30s
+  POLICE: 255, // 4 min 15s
+  FIRE: 420, // 7 min 00s
+  AIR_AMBULANCE: 720, // 12 min 00s
+};
+
+/** Parse "4 min 12s" | "4m 12s" | "4:12" | "252" → total seconds */
+function parseEta(eta: string, unitType?: string): number {
+  if (!eta || eta === '0' || eta === 'ARRIVING') return 0;
+  const trimmed = eta.trim();
+  // "4:12" format
+  if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
+    const [m, s] = trimmed.split(':').map(Number);
+    return m * 60 + s;
+  }
+  // Pure seconds
+  if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
+  const m = trimmed.match(/(\d+)\s*(?:min|m)/);
+  const s = trimmed.match(/(\d+)\s*s(?:ec)?/);
+  const parsed = (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
+  return parsed;
 }
 
 function fmtCountdown(secs: number): string {
@@ -83,12 +100,18 @@ export default function DispatchUnit({
       setSecs(null);
       return;
     }
-    // Calculate remaining seconds from dispatchedAt + eta total
-    const total = parseEta(eta);
     const now = Date.now();
     const dispMs = dispatchedAt ? new Date(dispatchedAt).getTime() : now;
+    const secondsSinceDispatch = (now - dispMs) / 1000;
+    let parsedEta = parseEta(eta, type);
+
+    // If ETA is 0/missing but just dispatched (<30s ago), use type-based default
+    if (parsedEta === 0 && secondsSinceDispatch < 30) {
+      parsedEta = DEFAULT_ETA_SECS[type] || 300;
+    }
+
     const elapsed = Math.floor((now - dispMs) / 1000);
-    const remaining = Math.max(0, total - elapsed);
+    const remaining = Math.max(0, parsedEta - elapsed);
     setSecs(remaining);
 
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -103,7 +126,7 @@ export default function DispatchUnit({
       if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, eta, dispatchedAt]);
+  }, [status, eta, dispatchedAt, type]);
 
   function handleDispatch() {
     setStatus("DISPATCHED");
@@ -115,6 +138,7 @@ export default function DispatchUnit({
   const icon = UNIT_ICON[type] || "🚒";
   const name = UNIT_NAME[type] || type;
   const stCfg = STATUS_CONFIG[status] || STATUS_CONFIG.STANDBY;
+  const isArriving = secs !== null && secs === 0;
   const etaDisplay = secs !== null ? fmtCountdown(secs) : eta || "—";
   const etaRed = secs !== null && secs > 0 && secs < 60;
 
@@ -126,7 +150,8 @@ export default function DispatchUnit({
       padding: "10px",
     }}>
       <style>{`
-        @keyframes blinkBadge { 0%,100%{opacity:1}55%{opacity:0.4} }
+        @keyframes blinkBadge   { 0%,100%{opacity:1}55%{opacity:0.4} }
+        @keyframes arrivePulse  { 0%,100%{box-shadow:0 0 4px #00ff88}50%{box-shadow:0 0 14px #00ff88,0 0 4px #00ff88} }
       `}</style>
 
       {/* Header row */}
@@ -139,8 +164,9 @@ export default function DispatchUnit({
               fontSize: "18px",
               fontWeight: 800,
               fontFamily: "var(--font-mono, monospace)",
-              color: secs === 0 ? "#00ff88" : etaRed ? "#ff2d2d" : color,
+              color: isArriving ? "#00ff88" : etaRed ? "#ff2d2d" : color,
               lineHeight: 1.1,
+              animation: isArriving ? "arrivePulse 1.2s ease-in-out infinite" : "none",
             }}>
               {etaDisplay}
             </div>
