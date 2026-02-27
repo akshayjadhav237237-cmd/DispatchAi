@@ -298,6 +298,7 @@ export default function PhoneSensorPage() {
             const data = await res.json();
             const id = data.incident?.incidentId || data.incident?._id || "INC-" + Date.now();
             setIncidentId(id);
+            try { sessionStorage.setItem("dispatchai_active_incident", JSON.stringify(data.incident || { incidentId: id })); } catch { /* ignore */ }
             setDispatchTime(Date.now() - t0);
             // Save for status page recovery across navigation
             try {

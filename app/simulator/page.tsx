@@ -104,6 +104,7 @@ export default function SimulatorPage() {
       }
 
       const id = data.incident?.incidentId || data.incident?._id || "INC-UNKNOWN";
+      try { sessionStorage.setItem("dispatchai_active_incident", JSON.stringify(data.incident)); } catch { /* ignore */ }
       setSuccessEvent(id);
       addLog(id);
 

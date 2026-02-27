@@ -35,6 +35,23 @@ function DesktopStatusContent() {
     // Fetch Incident Data
     useEffect(() => {
         if (!id) {
+            try {
+                const stored = sessionStorage.getItem("dispatchai_active_incident");
+                if (stored) {
+                    const parsed = JSON.parse(stored);
+                    const incId = parsed.incidentId || parsed._id;
+                    if (incId) {
+                        window.location.href = `/status?id=${incId}`;
+                        return;
+                    }
+                }
+                const localId = localStorage.getItem("dispatchai_active_incident_id");
+                if (localId) {
+                    window.location.href = `/status?id=${localId}`;
+                    return;
+                }
+            } catch { /* ignore */ }
+
             setError("No incident ID provided.");
             setLoading(false);
             return;
