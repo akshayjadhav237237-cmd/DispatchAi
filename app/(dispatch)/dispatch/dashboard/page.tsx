@@ -445,7 +445,7 @@ export default function DispatchDashboard() {
             <div style={{ flex: 1, position: "relative" }}>
               {/* Fixed map height to allow flex-1 on container to work, while leaflet fills */}
               <div style={{ position: "absolute", inset: 0 }}>
-                <LeafletMap incident={mapIncident} height={100} />
+                <LeafletMap incident={mapIncident} height="100%" />
               </div>
             </div>
           </div>

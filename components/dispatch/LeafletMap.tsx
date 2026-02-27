@@ -14,7 +14,7 @@ interface LeafletMapProps {
         gps: { lat: number; lng: number };
         dispatchedUnits: DispatchedUnit[];
     } | null;
-    height?: number;
+    height?: number | string;
 }
 
 const UNIT_ICON: Record<string, string> = {
@@ -231,7 +231,7 @@ export default function LeafletMap({ incident, height = 400 }: LeafletMapProps) 
             <div
                 ref={mapRef}
                 style={{
-                    height: `${height}px`,
+                    height: typeof height === 'number' ? `${height}px` : height,
                     width: "100%",
                     backgroundColor: "#060a0f",
                     border: "1px solid var(--border)",
