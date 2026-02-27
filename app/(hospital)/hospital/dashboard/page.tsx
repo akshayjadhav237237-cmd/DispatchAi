@@ -25,7 +25,6 @@ interface TriageJson {
 }
 
 interface Patient {
-  _id?: string;
   incidentId: string;
   vehicleNumber: string;
   gps: { lat: number; lng: number };
@@ -69,60 +68,37 @@ const FIXED_CHECKLIST = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function parseEtaToSeconds(etaString: string): number {
-  if (!etaString) return 300; // default 5 minutes
-
-  // Handle "ARRIVING" or "0" case
-  if (etaString === 'ARRIVING' || etaString === '0') return 0;
-
-  // Handle "4 min 12s" format
-  const minSecMatch = etaString.match(/(\d+)\s*min\s*(\d+)s/);
-  if (minSecMatch) {
-    return parseInt(minSecMatch[1]) * 60 + parseInt(minSecMatch[2]);
+/** Parses "4 min 12s" | "4m 12s" | "4:12" | "252" | "ARRIVING" → seconds */
+function parseEtaSecs(eta: string): number {
+  if (!eta) return 300; // default 5 minutes
+  const trimmed = eta.trim();
+  // Handle ARRIVING / 0 string edge cases
+  if (trimmed === "ARRIVING" || trimmed === "0") return 0;
+  // "4:12" or "04:12"
+  if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
+    const [m, s] = trimmed.split(":").map(Number);
+    return m * 60 + s;
   }
-
-  // Handle "4m 12s" format  
-  const mMatch = etaString.match(/(\d+)m\s*(\d+)s/);
-  if (mMatch) {
-    return parseInt(mMatch[1]) * 60 + parseInt(mMatch[2]);
-  }
-
-  // Handle "4:12" format
-  const colonMatch = etaString.match(/(\d+):(\d+)/);
-  if (colonMatch) {
-    return parseInt(colonMatch[1]) * 60 + parseInt(colonMatch[2]);
-  }
-
-  // Handle pure seconds "252"
-  const numMatch = etaString.match(/^(\d+)$/);
-  if (numMatch) return parseInt(numMatch[1]);
-
-  return 300; // fallback 5 minutes
+  // pure number (seconds as string)
+  if (/^\d+$/.test(trimmed)) return parseInt(trimmed, 10);
+  const m = trimmed.match(/(\d+)\s*m(?:in)?/);
+  const s = trimmed.match(/(\d+)\s*s(?:ec)?/);
+  const parsed = (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
+  return parsed > 0 ? parsed : 300; // fallback 5 minutes
 }
 
-const DEFAULT_ETAS: Record<string, number> = {
-  'AMBULANCE': 390, // 6m 30s
-  'POLICE': 255, // 4m 15s
-  'FIRE': 420, // 7m
-  'AIR_AMBULANCE': 720 // 12m
-};
+const DEFAULT_ETA_SECS = 300; // 5 min fallback when server hasn't computed ETA yet
 
 function getAmbEtaSecs(p: Patient): number {
   const dispatched = p.dispatchedUnits.filter(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE");
   const amb = dispatched.find(u => u.type === "AMBULANCE") ?? dispatched[0];
-  const secondsAgo = (Date.now() - new Date(p.createdAt).getTime()) / 1000;
-  if (!amb) {
-    // No unit dispatched yet — show default countdown for fresh incidents
-    return secondsAgo < 120 ? 300 : 0;
-  }
-
-  const defaultSeconds = DEFAULT_ETAS[amb.type] || 300;
-  const etaSeconds = parseEtaToSeconds(amb.eta);
-  // If ETA string is empty/0 and incident is fresh, use default
-  const initialEta = etaSeconds === 0 && secondsAgo < 30 ? defaultSeconds : etaSeconds;
-
+  if (!amb) return 0;
+  const etaSeconds = parseEtaSecs(amb.eta);
   const dispMs = amb.dispatchedAt ? new Date(amb.dispatchedAt).getTime() : new Date(p.createdAt).getTime();
   const elapsed = Math.floor((Date.now() - dispMs) / 1000);
+  // If parsed ETA is 0 but incident was just created (<30s ago), default to 5 min
+  const secondsAgo = (Date.now() - new Date(p.createdAt).getTime()) / 1000;
+  const initialEta = etaSeconds === 0 && secondsAgo < 30 ? 300 : etaSeconds;
   return Math.max(0, initialEta - elapsed);
 }
 
@@ -578,14 +554,14 @@ export default function HospitalDashboard() {
                 <div style={{ fontSize: "14px", fontWeight: 600, color: "#374151", marginBottom: "4px" }}>No incoming patients.</div>
                 <div style={{ fontSize: "12px" }}>System monitoring active.</div>
               </div>
-            ) : patients.map((p, index) => (
+            ) : patients.map(p => (
               <PatientCard
-                key={p.incidentId || p._id || p.createdAt || `pat-${index}`}
-                patient={{ ...p, incidentId: p.incidentId || p._id || `INC-UNKNOWN-${index}` }}
-                selected={(selected?.incidentId || selected?._id) === (p.incidentId || p._id)}
-                etaSecs={etaMap[p.incidentId || p._id || ""] ?? 0}
-                bloodGroup={bloodMap[p.incidentId || p._id || ""] ?? null}
-                bloodLoading={bloodLoading[p.incidentId || p._id || ""] ?? false}
+                key={p.incidentId}
+                patient={p}
+                selected={selected?.incidentId === p.incidentId}
+                etaSecs={etaMap[p.incidentId] ?? 0}
+                bloodGroup={bloodMap[p.incidentId] ?? null}
+                bloodLoading={bloodLoading[p.incidentId] ?? false}
                 onClick={() => setSelected(p)}
               />
             ))}

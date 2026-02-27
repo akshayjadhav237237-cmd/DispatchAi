@@ -90,9 +90,6 @@ export default function PhoneSensorPage() {
     const [pendingThreshold, setPendingThreshold] = useState(DEFAULT_THRESHOLD);
     const [passengers, setPassengers] = useState(1);
 
-    // Passenger count
-    const [passengers, setPassengers] = useState(1);
-
     // Profile
     const [profile, setProfile] = useState<SavedProfile | null>(null);
 

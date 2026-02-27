@@ -32,7 +32,6 @@ const STATUS_CONFIG: Record<string, { bg: string; color: string; blink: boolean 
   RESOLVED: { bg: "rgba(156,163,175,0.1)", color: "#6b7280", blink: false },
 };
 
-<<<<<<< HEAD
 /** Default ETA seconds per unit type when server hasn't provided one yet */
 const DEFAULT_ETA_SECS: Record<string, number> = {
   AMBULANCE: 390, // 6 min 30s
@@ -56,36 +55,6 @@ function parseEta(eta: string, unitType?: string): number {
   const s = trimmed.match(/(\d+)\s*s(?:ec)?/);
   const parsed = (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
   return parsed;
-=======
-function getCalculatedEtaString(eta: string, type: string, dispatchedAt?: string): string {
-  const dispMs = dispatchedAt ? new Date(dispatchedAt).getTime() : Date.now();
-  const secondsSinceDispatch = (Date.now() - dispMs) / 1000;
-
-  if ((!eta || eta === '0' || eta === 'ARRIVING') && secondsSinceDispatch < 30) {
-    const defaultEtas: Record<string, string> = {
-      'AMBULANCE': '6 min 30s',
-      'POLICE': '4 min 15s',
-      'FIRE': '7 min 00s',
-      'AIR_AMBULANCE': '12 min 00s'
-    };
-    return defaultEtas[type] || '5 min 00s';
-  }
-  return eta || '5 min 00s';
-}
-
-/** Parse "4 min 12s" or "4m 12s" etc. → total seconds */
-function parseEta(eta: string): number {
-  if (!eta) return 0;
-  if (eta === 'ARRIVING') return 0;
-  const m = eta.match(/(\d+)\s*min/);
-  const m2 = eta.match(/(\d+)m\s*(\d+)s/);
-  const colon = eta.match(/(\d+):(\d+)/);
-  const s = eta.match(/(\d+)\s*s(?:ec)?/);
-
-  if (colon) return parseInt(colon[1]) * 60 + parseInt(colon[2]);
-  if (m2) return parseInt(m2[1]) * 60 + parseInt(m2[2]);
-  return (m ? +m[1] * 60 : 0) + (s ? +s[1] : 0);
->>>>>>> bb88f93 (fix: map tiles carto, eta countdown, dispatch ui polish)
 }
 
 function fmtCountdown(secs: number): string {
@@ -132,12 +101,7 @@ export default function DispatchUnit({
       setSecs(null);
       return;
     }
-<<<<<<< HEAD
-=======
-    // Calculate remaining seconds from dispatchedAt + eta total
-    const effectiveEtaStr = getCalculatedEtaString(eta, type, dispatchedAt);
-    const total = parseEta(effectiveEtaStr);
->>>>>>> bb88f93 (fix: map tiles carto, eta countdown, dispatch ui polish)
+
     const now = Date.now();
     const dispMs = dispatchedAt ? new Date(dispatchedAt).getTime() : now;
     const secondsSinceDispatch = (now - dispMs) / 1000;
@@ -192,13 +156,8 @@ export default function DispatchUnit({
       transition: "opacity 0.3s",
     }}>
       <style>{`
-<<<<<<< HEAD
         @keyframes blinkBadge   { 0%,100%{opacity:1}55%{opacity:0.4} }
         @keyframes arrivePulse  { 0%,100%{box-shadow:0 0 4px #00ff88}50%{box-shadow:0 0 14px #00ff88,0 0 4px #00ff88} }
-=======
-        @keyframes blinkBadge { 0%,100%{opacity:1}55%{opacity:0.4} }
-        @keyframes arrivePulse { 0%,100%{text-shadow: 0 0 8px rgba(0,255,136,0.8); transform:scale(1)} 50%{text-shadow: 0 0 16px rgba(0,255,136,1); transform:scale(1.05)} }
->>>>>>> bb88f93 (fix: map tiles carto, eta countdown, dispatch ui polish)
       `}</style>
 
       {/* Header row */}
