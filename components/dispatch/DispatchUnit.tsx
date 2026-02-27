@@ -29,6 +29,7 @@ const STATUS_CONFIG: Record<string, { bg: string; color: string; blink: boolean 
   DISPATCHED: { bg: "rgba(255,170,0,0.15)", color: "#ffaa00", blink: true },
   EN_ROUTE: { bg: "rgba(0,229,255,0.15)", color: "#00e5ff", blink: true },
   ON_SCENE: { bg: "rgba(0,255,136,0.2)", color: "#00ff88", blink: false },
+  RESOLVED: { bg: "rgba(156,163,175,0.1)", color: "#6b7280", blink: false },
 };
 
 /** Default ETA seconds per unit type when server hasn't provided one yet */
@@ -138,16 +139,20 @@ export default function DispatchUnit({
   const icon = UNIT_ICON[type] || "🚒";
   const name = UNIT_NAME[type] || type;
   const stCfg = STATUS_CONFIG[status] || STATUS_CONFIG.STANDBY;
-  const isArriving = secs !== null && secs === 0;
-  const etaDisplay = secs !== null ? fmtCountdown(secs) : eta || "—";
-  const etaRed = secs !== null && secs > 0 && secs < 60;
+  const isArriving = secs !== null && secs === 0 && status !== "ON_SCENE" && status !== "RESOLVED";
+  const isOnScene = status === "ON_SCENE";
+  const isResolved = status === "RESOLVED";
+  const etaDisplay = isOnScene ? "ARRIVED ✓" : isResolved ? "RESOLVED ✓" : secs !== null ? fmtCountdown(secs) : eta || "—";
+  const etaRed = secs !== null && secs > 0 && secs < 60 && !isOnScene && !isResolved;
 
   return (
     <div style={{
-      border: `1px solid ${color}33`,
-      backgroundColor: `${color}08`,
+      border: `1px solid ${isResolved ? "#37415133" : color + "33"}`,
+      backgroundColor: isResolved ? "rgba(55,65,81,0.05)" : `${color}08`,
       marginBottom: "8px",
       padding: "10px",
+      opacity: isResolved ? 0.6 : 1,
+      transition: "opacity 0.3s",
     }}>
       <style>{`
         @keyframes blinkBadge   { 0%,100%{opacity:1}55%{opacity:0.4} }
@@ -161,10 +166,10 @@ export default function DispatchUnit({
           <div>
             <div style={{ fontSize: "10px", fontWeight: 700, color, letterSpacing: "1.5px", fontFamily: "var(--font-mono, monospace)" }}>{name}</div>
             <div style={{
-              fontSize: "18px",
+              fontSize: isOnScene || isResolved ? "14px" : "18px",
               fontWeight: 800,
               fontFamily: "var(--font-mono, monospace)",
-              color: isArriving ? "#00ff88" : etaRed ? "#ff2d2d" : color,
+              color: isOnScene ? "#00ff88" : isResolved ? "#6b7280" : isArriving ? "#00ff88" : etaRed ? "#ff2d2d" : color,
               lineHeight: 1.1,
               animation: isArriving ? "arrivePulse 1.2s ease-in-out infinite" : "none",
             }}>

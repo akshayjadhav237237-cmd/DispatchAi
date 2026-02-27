@@ -67,19 +67,22 @@ function fakeDemoIncident(): LiveIncident {
 
 function EtaCard({ unit, display }: { unit: DispatchedUnit; display: string }) {
   const color = UNIT_COLORS[unit.type] ?? "#CC0000";
-  const arriving = display === "ARRIVING";
+  const isOnScene = unit.status === "ON_SCENE" || display === "ARRIVING";
+  const isResolved = unit.status === "RESOLVED";
+  const etaDisplay = isOnScene ? "ARRIVED ✓" : isResolved ? "RESOLVED ✓" : display;
+  const etaColor = isOnScene || isResolved ? "#00aa55" : "#CC0000";
   return (
-    <div style={{ backgroundColor: "#fff", borderRadius: "14px", padding: "16px", boxShadow: "0 2px 12px rgba(0,0,0,0.08)", borderLeft: `4px solid ${color}` }}>
+    <div style={{ backgroundColor: "#fff", borderRadius: "14px", padding: "16px", boxShadow: "0 2px 12px rgba(0,0,0,0.08)", borderLeft: `4px solid ${isOnScene || isResolved ? "#00aa55" : color}`, opacity: isResolved ? 0.7 : 1 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <span style={{ fontSize: "28px" }}>{UNIT_ICONS[unit.type] ?? "🚒"}</span>
           <div>
             <div style={{ fontSize: "14px", fontWeight: 700, color: "#1a1a1a" }}>{unit.type.replace("_", " ")}</div>
-            <div style={{ fontSize: "11px", color: "#6b7280" }}>{unit.status}</div>
+            <div style={{ fontSize: "11px", color: isOnScene ? "#00aa55" : isResolved ? "#6b7280" : "#6b7280" }}>{unit.status.replace("_", " ")}</div>
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: "18px", fontWeight: 800, fontFamily: "monospace", color: arriving ? "#00aa55" : "#CC0000" }}>{display}</div>
+          <div style={{ fontSize: "18px", fontWeight: 800, fontFamily: "monospace", color: etaColor }}>{etaDisplay}</div>
           <div style={{ fontSize: "10px", color: "#9ca3af" }}>ETA</div>
         </div>
       </div>

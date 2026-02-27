@@ -119,3 +119,109 @@ export function buildDispatchAlerts(incident, triageResult, etas) {
     };
   });
 }
+
+/**
+ * Parse an ETA string to milliseconds.
+ * Handles: "4 min 12s" | "4m 12s" | "4:12" | "252" | null
+ */
+export function parseEtaToMs(etaString) {
+  if (!etaString) return 300000; // 5 min default
+
+  const minSecMatch = etaString.match(/(\d+)\s*min\s*(\d+)s/);
+  if (minSecMatch) return (parseInt(minSecMatch[1]) * 60 + parseInt(minSecMatch[2])) * 1000;
+
+  const mMatch = etaString.match(/(\d+)m\s*(\d+)s/);
+  if (mMatch) return (parseInt(mMatch[1]) * 60 + parseInt(mMatch[2])) * 1000;
+
+  const colonMatch = etaString.match(/(\d+):(\d+)/);
+  if (colonMatch) return (parseInt(colonMatch[1]) * 60 + parseInt(colonMatch[2])) * 1000;
+
+  const numMatch = etaString.match(/^(\d+)$/);
+  if (numMatch) return parseInt(numMatch[1]) * 1000;
+
+  return 300000;
+}
+
+/**
+ * Auto-progress unit statuses → ON_SCENE after ETA, then RESOLVED after +10 min.
+ * Emits socket events to keep all dashboards in sync.
+ */
+export function simulateUnitProgression(io, incident) {
+  const units = incident.dispatchedUnits || [];
+
+  units.forEach((unit) => {
+    const etaMs = parseEtaToMs(unit.eta);
+    if (!etaMs || etaMs <= 0) return;
+
+    // After ETA: mark unit ON_SCENE and update incident
+    setTimeout(async () => {
+      try {
+        // Update in-memory store if DB not available
+        const { memoryDb } = await import("../services/memoryStore.js");
+        const memInc = memoryDb.incidents.find(i => i.incidentId === incident.incidentId);
+        if (memInc) {
+          const u = memInc.dispatchedUnits?.find(u => u.type === unit.type);
+          if (u) u.status = "ON_SCENE";
+          memInc.status = "ON_SCENE";
+          memInc.timeline = memInc.timeline || [];
+          memInc.timeline.push({ event: "ON_SCENE", timestamp: new Date(), details: `${unit.type} arrived on scene.` });
+          if (io) {
+            io.to("dispatch_operators").emit("status_update", memInc);
+            io.to("hospital_staff").emit("incident_update", memInc);
+            io.to(`vehicle_${memInc.vehicleNumber}`).emit("status_update", memInc);
+          }
+          return;
+        }
+
+        // DB path
+        const { Incident } = await import("../models/Incident.js");
+        const updated = await Incident.findOneAndUpdate(
+          { incidentId: incident.incidentId, "dispatchedUnits.type": unit.type },
+          {
+            $set: { "dispatchedUnits.$.status": "ON_SCENE", status: "ON_SCENE" },
+            $push: { timeline: { event: "ON_SCENE", timestamp: new Date(), details: `${unit.type} arrived on scene.` } },
+          },
+          { new: true }
+        ).lean();
+        if (updated && io) {
+          io.to("dispatch_operators").emit("status_update", updated);
+          io.to("hospital_staff").emit("incident_update", updated);
+          io.to(`vehicle_${updated.vehicleNumber}`).emit("status_update", updated);
+        }
+      } catch (e) { console.error("Unit ON_SCENE progression error:", e.message); }
+    }, etaMs);
+
+    // After ETA + 10 minutes: resolve the incident
+    setTimeout(async () => {
+      try {
+        const { memoryDb } = await import("../services/memoryStore.js");
+        const memInc = memoryDb.incidents.find(i => i.incidentId === incident.incidentId);
+        if (memInc) {
+          memInc.status = "RESOLVED";
+          memInc.timeline = memInc.timeline || [];
+          memInc.timeline.push({ event: "RESOLVED", timestamp: new Date(), details: "Auto-resolved after scene clearance." });
+          if (io) {
+            io.to("dispatch_operators").emit("status_update", memInc);
+            io.to("hospital_staff").emit("incident_update", memInc);
+            io.to(`vehicle_${memInc.vehicleNumber}`).emit("status_update", memInc);
+          }
+          return;
+        }
+
+        const { Incident } = await import("../models/Incident.js");
+        const updated = await Incident.findOneAndUpdate(
+          { incidentId: incident.incidentId },
+          {
+            $set: { status: "RESOLVED" },
+            $push: { timeline: { event: "RESOLVED", timestamp: new Date(), details: "Auto-resolved after scene clearance." } },
+          },
+          { new: true }
+        ).lean();
+        if (updated && io) {
+          io.to("dispatch_operators").emit("status_update", updated);
+          io.to("hospital_staff").emit("incident_update", updated);
+        }
+      } catch (e) { console.error("Incident RESOLVED progression error:", e.message); }
+    }, etaMs + 600000); // ETA + 10 minutes
+  });
+}

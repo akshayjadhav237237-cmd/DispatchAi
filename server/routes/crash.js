@@ -2,7 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import { Incident } from "../models/Incident.js";
 import { analyzeIncident } from "../services/claudeService.js";
-import { calculateETAs, buildDispatchAlerts } from "../services/dispatchService.js";
+import { calculateETAs, buildDispatchAlerts, simulateUnitProgression } from "../services/dispatchService.js";
 import { memoryDb } from "../services/memoryStore.js";
 
 const router = express.Router();
@@ -122,6 +122,9 @@ router.post("/crash-event", async (req, res, next) => {
     io?.to("dispatch_operators").emit("new_incident", incident);
     io?.to("hospital_staff").emit("incident_update", incident);
     io?.to(`vehicle_${vehicleNumber}`).emit("status_update", incident);
+
+    // Step 6: Auto-progress unit status after ETA elapses
+    if (io) simulateUnitProgression(io, incident);
 
     return res.status(201).json({ ok: true, incident });
   } catch (err) {

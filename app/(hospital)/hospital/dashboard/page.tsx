@@ -248,15 +248,28 @@ function PatientCard({
 }) {
   const sev = SEV_STYLES[patient.severity] || SEV_STYLES.MODERATE;
   const injuries = getInjuries(patient);
-  const hasUnits = patient.dispatchedUnits.some(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE");
-  const etaDisplay = !hasUnits ? "ETA unknown" : etaSecs === 0 ? "ARRIVING" : fmtEta(etaSecs);
+  const isOnScene = patient.status === "ON_SCENE";
+  const isResolved = patient.status === "RESOLVED";
+  const hasUnits = patient.dispatchedUnits.some(u => u.status === "DISPATCHED" || u.status === "EN_ROUTE" || u.status === "ON_SCENE");
+  const etaDisplay = isOnScene ? "ARRIVED" : isResolved ? "CLOSED" : !hasUnits ? "ETA —" : etaSecs === 0 ? "ARRIVING" : fmtEta(etaSecs);
+  const etaColor = isOnScene || isResolved ? "#00a86b" : (etaSecs < 180 && hasUnits ? "#cc0000" : "#00a86b");
 
   return (
-    <div onClick={onClick} style={{ backgroundColor: "#fff", border: `2px solid ${selected ? "#00a86b" : "#e5e7eb"}`, borderLeft: `5px solid ${sev.border}`, marginBottom: "10px", padding: "14px", cursor: "pointer", boxShadow: selected ? "0 2px 16px rgba(0,168,107,0.15)" : "0 1px 4px rgba(0,0,0,0.06)", transition: "all 0.15s" }}>
+    <div onClick={onClick} style={{
+      backgroundColor: isResolved ? "#f9fafb" : "#fff",
+      border: `2px solid ${selected ? "#00a86b" : "#e5e7eb"}`,
+      borderLeft: `5px solid ${isOnScene || isResolved ? "#00a86b" : sev.border}`,
+      marginBottom: "10px",
+      padding: "14px",
+      cursor: "pointer",
+      opacity: isResolved ? 0.65 : 1,
+      boxShadow: selected ? "0 2px 16px rgba(0,168,107,0.15)" : "0 1px 4px rgba(0,0,0,0.06)",
+      transition: "all 0.15s",
+    }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
         <span style={{ background: sev.bg, color: sev.text, border: `1px solid ${sev.border}`, fontSize: "10px", fontWeight: 700, letterSpacing: "1.5px", padding: "2px 8px", borderRadius: "2px" }}>{patient.severity}</span>
-        <span style={{ fontSize: "24px", fontWeight: 800, color: etaSecs < 180 && hasUnits ? "#cc0000" : "#00a86b", fontVariantNumeric: "tabular-nums", animation: etaSecs < 60 && hasUnits ? "etaBlink 1s infinite" : "none" }}>
-          {etaDisplay}
+        <span style={{ fontSize: isOnScene || isResolved ? "14px" : "24px", fontWeight: 800, color: etaColor, fontVariantNumeric: "tabular-nums", animation: etaSecs < 60 && hasUnits && !isOnScene && !isResolved ? "etaBlink 1s infinite" : "none" }}>
+          {etaDisplay}{isOnScene ? " ✓" : isResolved ? " ✓" : ""}
         </span>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
@@ -264,9 +277,11 @@ function PatientCard({
         <span style={{ fontSize: "12px", color: "#6b7280" }}>👤 {patient.passengers}</span>
       </div>
       <div style={{ display: "flex", gap: "5px", flexWrap: "wrap", marginBottom: "8px" }}>
-        {injuries.length > 0
-          ? injuries.slice(0, 2).map(inj => <span key={inj} style={{ fontSize: "9px", background: "#fff0f0", color: "#cc0000", border: "1px solid #ff2d2d33", padding: "1px 6px", borderRadius: "2px" }}>{inj}</span>)
-          : <span style={{ fontSize: "9px", color: "#9ca3af" }}>Assessment pending</span>
+        {isResolved
+          ? <span style={{ fontSize: "9px", background: "#f0fff8", color: "#006b3c", border: "1px solid #00a86b33", padding: "1px 6px", borderRadius: "2px" }}>CASE CLOSED</span>
+          : injuries.length > 0
+            ? injuries.slice(0, 2).map(inj => <span key={inj} style={{ fontSize: "9px", background: "#fff0f0", color: "#cc0000", border: "1px solid #ff2d2d33", padding: "1px 6px", borderRadius: "2px" }}>{inj}</span>)
+            : <span style={{ fontSize: "9px", color: "#9ca3af" }}>Assessment pending</span>
         }
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
