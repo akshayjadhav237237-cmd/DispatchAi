@@ -3,7 +3,7 @@
 ![DispatchAI Banner](https://img.shields.io/badge/🚨_DISPATCHAI-Zero_Latency_Emergency_Response-FF0000?style=for-the-badge&labelColor=000000)
 
 # **DispatchAI**
-### *When seconds matter, zero latency saves lives*
+### *When seconds matter , zero latency saves lives*
 
 <br>
 
