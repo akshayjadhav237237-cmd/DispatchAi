@@ -397,8 +397,8 @@ graph LR
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/dispatchai.git
-cd dispatchai/frontend
+git clone https://github.com/akshayjadhav237237-cmd/DispatchAi.git
+cd DispatchAi
 
 # Install dependencies
 npm install
@@ -418,7 +418,7 @@ http://localhost:3000
 
 ```bash
 # Navigate to backend
-cd ../backend
+cd server
 
 # Install dependencies
 npm install
@@ -508,7 +508,12 @@ http://localhost:3000/phone-sensor
 
 ---
 
-## 📄 **License & Collaboration**
+## 📄 **License & Code of Conduct**
+
+- **License:** Distributed under the **Apache License 2.0**. See [LICENSE](LICENSE) for details.
+- **Code of Conduct:** We expect all participants to adhere to our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+### **Collaboration**
 
 This project is built for **social impact**. We welcome collaboration with:
 - 🏛️ Government agencies (NHAI, MoRTH, State Police)
