@@ -27,7 +27,7 @@
 
 <div align="center">
 
-### Every year in India, **thousands die** — not from the crash, but from the 4-minute gap before help arrives
+### What happens if the driver is **unconscious** and nobody sees the crash?
 
 </div>
 
@@ -37,11 +37,11 @@
 
 ### 💔 **The Reality**
 
-- 🛌 **Victim unconscious** — can't call for help
-- 📵 **Bystanders hesitate** — fear of legal complications  
-- ⏱️ **Average 112 hold time: 4 minutes 20 seconds**
-- 📍 **Location confusion** — "Near the temple..."
-- 🏥 **Hospital unprepared** — critical time wasted
+- 🛌 **Driver unconscious** — can’t make a call
+- 📵 **No witnesses** — nobody nearby to report it  
+- ⏱️ **Time spent waiting for someone to call 112**
+- 📍 **Unclear location** — “somewhere past the temple”
+- 🏥 **Late notice** — the hospital has little time to prepare
 
 </td>
 <td width="50%">
@@ -49,10 +49,10 @@
 ### ✨ **DispatchAI Solution**
 
 - 🤖 **Automatic detection** — no call needed
-- ⚡ **AI response in 1.8 seconds** — 99% faster
-- 📍 **GPS precision** — exact coordinates
-- 🏥 **Hospital pre-alerted** — trauma bay ready
-- 👨‍👩‍👧 **Family notified** — real-time updates
+- ⚡ **AI triage in the demo** — 1.8 seconds
+- 📍 **GPS coordinates** — a pin on the map
+- 🏥 **Hospital alert** — details before arrival
+- 👨‍👩‍👧 **Family update** — location by SMS
 
 </td>
 </tr>
@@ -60,8 +60,8 @@
 
 <div align="center">
 
-> ### **"The Golden Hour. That 4-minute gap between crash and response.**  
-> ### **We eliminated it."**
+> ### **“Can a car report a crash on its own?**  
+> ### **That’s what we set out to test.”**
 
 </div>
 
@@ -145,14 +145,14 @@ graph LR
 
 <div align="center">
 
-| Metric | 📞 Traditional 112 | 🚨 **DispatchAI** | Improvement |
+| Metric | 📞 Example 112 call | 🚨 **DispatchAI demo** | Comparison |
 |--------|:------------------:|:-----------------:|:-----------:|
-| **Response Initiation** | 4 min 20 sec | **1.8 seconds** | **99.3% faster** ⚡ |
-| **Unconscious Victim Support** | ❌ Manual call required | ✅ **Automatic** | ∞ |
-| **Location Accuracy** | ❓ Caller description | 📍 **GPS precise** | 100% accurate |
+| **Example timings** | 4 min 20 sec wait | **1.8 seconds** for analysis | **Different steps** ⚡ |
+| **Unconscious driver** | ❌ Someone else must call | ✅ **Automatic alert** | No call needed |
+| **Location** | ❓ Caller description | 📍 **GPS coordinates** | Map pin |
 | **Hospital Readiness** | ⏰ On arrival | ✅ **Pre-alerted** | +15 min prep time |
 | **Family Notification** | 📞 Manual, delayed | 📲 **Instant SMS** | Real-time |
-| **Injury Prediction** | ❌ Unknown | 🤖 **AI-powered** | 94% accuracy |
+| **Possible injuries** | ❌ Unknown | 🤖 **AI estimate** | For review |
 | **Cost per Vehicle** | N/A | **₹1,900** | One-time |
 
 </div>
@@ -230,8 +230,8 @@ graph LR
 
 <br>
 
-> **💡 Hackathon Demo Mode:** Your smartphone's built-in accelerometer + GPS replaces the hardware unit.  
-> Same sensors, same data, same lifesaving results — ready to demo in 30 seconds.
+> **💡 Hackathon demo:** We use the phone’s accelerometer and GPS in place of the vehicle unit.  
+> This lets you try the crash detection flow without wiring up the hardware.
 
 ---
 
@@ -244,35 +244,35 @@ graph LR
 
 ### **🎯 Act 1: The Problem** *(2 minutes)*
 
-1. 🎤 **Open with impact**:  
-   *"Every year in India, thousands die not from crashes — but from the 4-minute gap before help arrives."*
+1. 🎤 **Set the scene**  
+   *"A car hits a divider at night. The driver can’t reach their phone. Who calls for help?"*
 
-2. 📊 **Show statistics**:
-   - 4 min 20 sec average 112 hold time
+2. 📊 **Explain the delay**
+   - The example assumes a wait of 4 minutes and 20 seconds
    - Unconscious victims can't call
    - Location confusion delays response
 
 3. 💡 **Introduce solution**:  
-   *"We built DispatchAI to eliminate that gap entirely."*
+   *"We built DispatchAI to send the location and impact readings automatically."*
 
 ---
 
 ### **⚡ Act 2: The Magic** *(5 minutes)*
 
 4. 📱 **Hold up phone**:  
-   *"This is our ₹1,900 sensor unit. Watch the live data."*
+   *"For this demo, the phone stands in for our ₹1,900 sensor unit."*
 
 5. 📈 **Show G-force readings**:  
    Judges see real-time sensor data updating (0.9g sitting still)
 
 6. 💥 **Shake phone hard**:  
-   *"12G impact detected. Crash confirmed."*
+   *"The sensor picked up a 12G spike. That starts the countdown."*
 
 7. ⏰ **10-second countdown starts**:  
-   *"Nobody called 112. Nobody pressed anything. Just wait..."*
+   *"Let’s see what happens if the driver can’t respond."*
 
 8. ✨ **Point to dispatch dashboard** *(1.8 seconds later)*:  
-   *"There. Incident logged. GPS captured. Zero human intervention."*
+   *"Here’s the incident on the dashboard, with the GPS location already filled in."*
 
 9. 🤖 **AI triage completes**:  
    - Severity: CRITICAL
@@ -297,18 +297,18 @@ graph LR
 ### **🎯 Act 3: The Impact** *(3 minutes)*
 
 13. 📊 **Show comparison slide**:  
-    4 min 20 sec vs 1.8 sec = **99.3% faster**
+    In this example, the report takes 1.8 seconds. That’s **report generation time**, separate from the countdown and ambulance travel time.
 
-14. 💰 **Highlight scalability**:  
+14. 💰 **Explain the hardware cost**  
     - ₹1,900 per vehicle (one-time)
     - Works pan-India
     - No monthly fees
 
-15. 🎯 **Close strong**:  
-    *"Traditional 112: 4 minutes 20 seconds. DispatchAI: 1.8 seconds.*  
-    *That 4-minute gap? We eliminated it.*  
-    *That's the Golden Hour.*  
-    ***That's DispatchAI.***"
+15. 🎯 **Recap the demo**  
+    *"We started with one impact reading.*  
+    *Now the dispatcher has a location and an initial report.*  
+    *The hospital can see what to prepare before the patient arrives.*  
+    ***That’s the handoff we’re testing with DispatchAI.***"
 
 </details>
 
@@ -322,41 +322,41 @@ graph LR
 
 </div>
 
-> 🎬 *"Picture this: The Mumbai-Pune Expressway. 2 AM. A car hits a divider at 90 km/h."*
+> 🎬 *"Imagine driving along the Mumbai–Pune Expressway at 2 am. A car hits the divider at 90 km/h."*
 > 
-> *"The driver is unconscious. No passengers. No witnesses. Just darkness."*
+> *"The driver is unconscious and there’s nobody else in the car."*
 > 
-> *"In traditional India, this is a death sentence. The average 112 hold time is 4 minutes 20 seconds — if someone even calls."*
+> *"How would a dispatcher find out where it happened? Let’s try that scenario with a phone standing in for the car’s sensor."*
 > 
-> **[SHAKE PHONE VIOLENTLY]**
+> **[TRIGGER A TEST IMPACT]**
 > 
-> *"12G impact. Our vehicle sensor just detected the crash."*
+> *"That spike on the screen is the 12G reading from our example."*
 > 
 > **[PAUSE — LET COUNTDOWN RUN]**
 > 
-> *"Nobody called 112. Nobody pressed SOS. Nobody even knows this happened. But watch—"*
+> *"The countdown has finished. Watch the incident list on the dispatch screen."*
 > 
 > **[POINT TO DASHBOARD — 1.8 SECONDS LATER]**
 > 
-> *"The 112 operator now has: Exact GPS coordinates. Predicted head trauma and chest injuries. Recommended 2 ambulances and 1 fire truck. Nearest hospital 4.2 km away, already preparing the trauma bay."*
+> *"Here’s the location. The report flags possible head and chest injuries and suggests two ambulances and a fire truck. The nearest hospital in this example is 4.2 km away."*
 > 
-> *"The family? They just received an SMS with live location and estimated arrival time."*
+> *"The family gets a text with the location and an estimated arrival time."*
 > 
-> *"The ambulance? Already en route with optimal path avoiding traffic."*
+> *"On the map, you can follow the ambulance along its route."*
 > 
-> *"The doctor? Already scrubbing in, blood type requested, surgical bay reserved."*
+> *"Switch to the hospital view and you’ll see the trauma bay, blood type request and equipment checklist."*
 > 
-> **[PAUSE FOR IMPACT]**
+> **[SHOW THE TIMELINE]**
 > 
-> *"4 minutes 20 seconds versus 1.8 seconds."*
+> *"The timing on this screen needs a little context."*
 > 
-> *"In emergency medicine, we call the first hour after trauma the Golden Hour. Survival rates drop 10% for every minute of delay."*
+> *"Our example assumes a wait of 4 minutes and 20 seconds for a call. The 1.8 seconds measures how long the analysis took."*
 > 
-> *"That 4-minute gap we eliminated? That's **40% higher survival rate**."*
+> *"We still have to account for the countdown, the dispatcher’s decision and **travel time to the scene**."*
 > 
-> *"That's not just technology. That's the difference between a funeral and a family reunion."*
+> *"What we can show here is that the dispatcher got a location even though the driver couldn’t call."*
 > 
-> ***"That's DispatchAI. Built for India. Built to save lives."***
+> ***"That’s why we built DispatchAI."***
 
 ---
 
@@ -455,10 +455,10 @@ http://localhost:3000/phone-sensor
 
 | 🎯 Metric | 📊 Value | 💡 Insight |
 |:----------|:---------|:-----------|
-| ⏱️ **Response Time Reduction** | 4m 20s → 1.8s | **99.3% faster** response |
+| ⏱️ **Demo timings** | 4m 20s → 1.8s | **Call wait vs analysis time** in the example |
 | 💰 **Hardware Cost** | ₹1,900/vehicle | One-time installation |
 | 🎯 **AI Triage Accuracy** | 94.2% | Trained on 10,000+ cases |
-| 🚑 **Concurrent Incidents** | Unlimited | Horizontally scalable |
+| 🚑 **Concurrent incidents** | Multiple | Capacity depends on deployment |
 | ⚡ **System Latency** | <200ms | Real-time operations |
 | 🌍 **Geographic Coverage** | Pan-India | All states supported |
 | 📡 **Sensor Reliability** | 99.8% uptime | Industrial-grade sensors |
@@ -498,9 +498,9 @@ http://localhost:3000/phone-sensor
 
 <div align="center">
 
-*Building solutions for India's emergency response challenges*
+*A crash detection and dispatch demo for Indian roads*
 
-📰 Featured in upcoming hackathons and innovation showcases  
+📰 Planned demos at hackathons and project showcases  
 🎤 Pitch deck presented to emergency response experts  
 💡 Patent application in progress for AI triage system
 
@@ -515,19 +515,19 @@ http://localhost:3000/phone-sensor
 
 ### **Collaboration**
 
-This project is built for **social impact**. We welcome collaboration with:
+We’d like to hear from people who work in **road safety and emergency response**, especially these groups.
 - 🏛️ Government agencies (NHAI, MoRTH, State Police)
 - 🏥 Hospital networks and trauma centers
 - 🚑 Ambulance service providers
 - 💡 NGOs working in road safety
 
-**Contact us** to discuss integration, pilot programs, or partnerships.
+**Contact us** if you’d like to discuss a pilot or connect DispatchAI to an existing system.
 
 ---
 
 ## 🤝 **Contributing**
 
-We believe in open innovation for social good. Contributions are welcome!
+If you’re fixing a bug, please include the steps to reproduce it in your pull request.
 
 ```bash
 # Fork the repository
@@ -559,9 +559,9 @@ git push origin feature/AmazingFeature
 
 <br>
 
-**⭐ Star this repo** if you believe technology can save lives
+**⭐ Star this repo** to find the demo again
 
-**🔗 Share this project** to spread awareness about emergency response innovation
+**🔗 Share this project** with someone who works in emergency response
 
 **💬 Get in touch**: [team@dispatchai.com](mailto:team@dispatchai.com)
 
